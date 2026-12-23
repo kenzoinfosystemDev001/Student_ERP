@@ -1,0 +1,24 @@
+# Local development database only. Not for production.
+# Credentials come from the environment (.env, never committed). Nothing is hard-coded here.
+name: student-erp-dev
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?set POSTGRES_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: erp_dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - erp-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d erp_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  erp-pgdata:

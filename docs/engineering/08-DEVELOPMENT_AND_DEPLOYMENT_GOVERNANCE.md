@@ -6,12 +6,12 @@
 
 ## 1. Environments
 
-| Environment | Purpose | Data | Credentials | Who can deploy |
-|---|---|---|---|---|
-| Local | Development | Seed data, synthetic only | Local-only, git-ignored | Developer |
-| Automated test (CI) | Every pull request | Ephemeral synthetic data; created and destroyed per run | CI-only, sandbox providers | CI pipeline |
-| Staging | Release rehearsal, UAT, migration rehearsal | Production-like structure; **masked or synthetic**; never a raw copy of production | Staging-only, separate AWS account | Release pipeline on approval |
-| Production | Live institutions | Real institutional data | Production-only, Secrets Manager | Release pipeline on approval; break-glass documented |
+| Environment         | Purpose                                     | Data                                                                               | Credentials                        | Who can deploy                                       |
+| ------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------- |
+| Local               | Development                                 | Seed data, synthetic only                                                          | Local-only, git-ignored            | Developer                                            |
+| Automated test (CI) | Every pull request                          | Ephemeral synthetic data; created and destroyed per run                            | CI-only, sandbox providers         | CI pipeline                                          |
+| Staging             | Release rehearsal, UAT, migration rehearsal | Production-like structure; **masked or synthetic**; never a raw copy of production | Staging-only, separate AWS account | Release pipeline on approval                         |
+| Production          | Live institutions                           | Real institutional data                                                            | Production-only, Secrets Manager   | Release pipeline on approval; break-glass documented |
 
 Separation rules:
 
@@ -35,7 +35,7 @@ Source: no local setup is documented. Required by the first implementation promp
 
 - Typed environment validation at startup (`05` §13). Errors name the variable, never the value.
 - `.env.example` committed, with placeholders. `.env` and any file containing real values are git-ignored.
-- **Repository gap:** no `.gitignore` exists (S-01 in `02`). This is the first file to create in prompt 02, before any other file that could hold a secret.
+- **Repository gap (resolved):** `.gitignore` was missing (S-01 in `02`). It was created first in Prompt 02 and is committed in `2adf99c`.
 - Configuration that differs by environment is data, not code branches.
 
 ## 4. Secrets
@@ -50,21 +50,21 @@ Source: no local setup is documented. Required by the first implementation promp
 
 Required pipeline for every pull request (no workflow file exists yet; this is the specification):
 
-| Stage | Command category | Blocks merge |
-|---|---|---|
-| Install | Locked install | Yes |
-| Format and lint | Formatter check, ESLint | Yes |
-| Type check | `tsc --noEmit` for each package | Yes |
-| Module boundary check | Dependency-cruiser or equivalent (`03` §8) | Yes |
-| Unit tests | Vitest or Jest | Yes |
-| Database migration check | Apply migrations to an empty PostgreSQL; run RLS and constraint tests | Yes |
-| Integration tests | Real PostgreSQL and Redis containers | Yes |
-| Tenant isolation suite | `04` §13 | Yes |
-| Contract tests | OpenAPI drift check and adapter contracts | Yes |
-| E2E tests | Playwright, critical journeys only per PR; full suite nightly (recommendation) | Yes for critical journeys |
-| Security scans | Dependency, secret, static analysis | High or critical blocks |
-| Build | Production build of each app | Yes |
-| Artefact | Container image with immutable tag (commit SHA) | Yes |
+| Stage                    | Command category                                                               | Blocks merge              |
+| ------------------------ | ------------------------------------------------------------------------------ | ------------------------- |
+| Install                  | Locked install                                                                 | Yes                       |
+| Format and lint          | Formatter check, ESLint                                                        | Yes                       |
+| Type check               | `tsc --noEmit` for each package                                                | Yes                       |
+| Module boundary check    | Dependency-cruiser or equivalent (`03` §8)                                     | Yes                       |
+| Unit tests               | Vitest or Jest                                                                 | Yes                       |
+| Database migration check | Apply migrations to an empty PostgreSQL; run RLS and constraint tests          | Yes                       |
+| Integration tests        | Real PostgreSQL and Redis containers                                           | Yes                       |
+| Tenant isolation suite   | `04` §13                                                                       | Yes                       |
+| Contract tests           | OpenAPI drift check and adapter contracts                                      | Yes                       |
+| E2E tests                | Playwright, critical journeys only per PR; full suite nightly (recommendation) | Yes for critical journeys |
+| Security scans           | Dependency, secret, static analysis                                            | High or critical blocks   |
+| Build                    | Production build of each app                                                   | Yes                       |
+| Artefact                 | Container image with immutable tag (commit SHA)                                | Yes                       |
 
 Failing tests are never skipped to pass a build. Skips require a tracked issue (`05` §9).
 
@@ -86,6 +86,7 @@ Source: SCHEMA "Migration policy"; TESTING §6; RELEASE-CHECKLIST.
 Source: RELEASE-CHECKLIST; TESTING §6; ROADMAP "Release strategy".
 
 **Before deployment**
+
 - Approved release commit and change log.
 - No open critical or high vulnerabilities, or an approved exception.
 - Database backup or restore point confirmed.
@@ -96,6 +97,7 @@ Source: RELEASE-CHECKLIST; TESTING §6; ROADMAP "Release strategy".
 - Rollback or forward-fix plan written.
 
 **Deployment order**
+
 1. Backward-compatible migrations.
 2. API and worker versions.
 3. Web application.
@@ -105,6 +107,7 @@ Source: RELEASE-CHECKLIST; TESTING §6; ROADMAP "Release strategy".
 7. Tenant-scoped login and core workflows verified.
 
 **After deployment**
+
 - Latency, errors, database and queue monitored.
 - Payment webhook processing verified.
 - Notification delivery verified.
@@ -165,27 +168,27 @@ Each release updates: change log; API documentation; runbooks touched by the cha
 
 Ownership by role, not person, until the team is named:
 
-| Area | Owner role |
-|---|---|
-| Product scope and sign-off | Product owner |
-| Architecture and standards | Technical lead |
-| Tenancy and RLS | Technical lead with security review |
-| Finance and payments | Finance domain owner plus engineering |
-| Results and examinations | Examination domain owner plus engineering |
-| Security | Security lead or external reviewer |
-| Infrastructure and release | DevOps |
-| Compliance | Legal and institutional compliance |
+| Area                       | Owner role                                |
+| -------------------------- | ----------------------------------------- |
+| Product scope and sign-off | Product owner                             |
+| Architecture and standards | Technical lead                            |
+| Tenancy and RLS            | Technical lead with security review       |
+| Finance and payments       | Finance domain owner plus engineering     |
+| Results and examinations   | Examination domain owner plus engineering |
+| Security                   | Security lead or external reviewer        |
+| Infrastructure and release | DevOps                                    |
+| Compliance                 | Legal and institutional compliance        |
 
 ## 14. Readiness state
 
-| Item | State |
-|---|---|
-| Local development setup | Not created |
-| CI pipeline | Not created |
-| Migration tooling | Not created |
-| Staging and production environments | Not created |
-| Backup and restore | Not tested |
-| Monitoring | Not created |
-| Rollback procedure | Written as principles only |
+| Item                                | State                      |
+| ----------------------------------- | -------------------------- |
+| Local development setup             | Not created                |
+| CI pipeline                         | Not created                |
+| Migration tooling                   | Not created                |
+| Staging and production environments | Not created                |
+| Backup and restore                  | Not tested                 |
+| Monitoring                          | Not created                |
+| Rollback procedure                  | Written as principles only |
 
 Nothing in this document is evidence that these exist.

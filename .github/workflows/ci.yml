@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      # Fails if package-lock.json and package.json disagree.
+      - name: Install (locked)
+        run: npm ci
+
+      - name: Format check
+        run: npx prettier --check packages infrastructure package.json tsconfig.base.json eslint.config.mjs .prettierrc.json
+
+      - name: Lint
+        run: npx eslint .
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      # Integration tests start a throwaway PostgreSQL 17 per test file (embedded-postgres).
+      # They never read repository secrets and never touch a shared database.
+      - name: Unit and integration tests
+        run: npm test

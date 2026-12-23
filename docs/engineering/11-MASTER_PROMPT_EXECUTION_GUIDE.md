@@ -11,43 +11,43 @@ Every prompt uses the same pre-work, verification and reporting rules (§5–§8
 1. Read the prompt's row in §4.
 2. Read the documents it names (`01`–`10`, and the source folders).
 3. Run the pre-implementation checks (§5).
-4. Plan, and get the plan approved if the prompt touches an *approval* item in `01` §9.
+4. Plan, and get the plan approved if the prompt touches an _approval_ item in `01` §9.
 5. Implement only the scope in §4. Anything else goes to a later prompt.
 6. Run the verification in §6 and record the output.
 7. Update documents (§7) and produce the report (§8).
 
 ## 2. Original order (brief's 11-prompt sequence; superseded by §3)
 
-| Order | Prompt | Responsibility (brief §14) | Blocking dependency |
-|---|---|---|---|
-| 01 | Product understanding, repository architecture and engineering rules | Done by this set | — |
-| 02 | Monorepo, infrastructure, database foundation, multi-tenancy | Foundation | Approval of ADR-003, G-02 (region) before production infra |
-| 03 | Authentication, RBAC/ABAC, institutional administration | Identity | Identity provider selected (G-01) |
-| 04 | Admission, Student SIS, data migration | Admissions | 03 |
-| 05 | Academic curriculum, course registration, attendance | Academics | 04; **timetable not yet available (C-02)** |
-| 06 | Timetable, examinations and result engine | Timetable and results | 05 |
-| 07 | Finance, payment gateway, accounting ledger | Finance | 04 (students), 05 (registrations) |
-| 08 | Student, faculty, parent and admin portals | Portals | 03–07 |
-| 09 | LMS, placements, campus expansion | P1 modules | 08; signed pilot demand (ROADMAP Phase 7) |
-| 10 | Integrations, AI, analytics, accreditation | Intelligence | 02–09 read models; AI governance (CORE §12) |
-| 11 | Security, performance, production hardening, deployment | Hardening | All prior prompts |
+| Order | Prompt                                                               | Responsibility (brief §14) | Blocking dependency                                        |
+| ----- | -------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------- |
+| 01    | Product understanding, repository architecture and engineering rules | Done by this set           | —                                                          |
+| 02    | Monorepo, infrastructure, database foundation, multi-tenancy         | Foundation                 | Approval of ADR-003, G-02 (region) before production infra |
+| 03    | Authentication, RBAC/ABAC, institutional administration              | Identity                   | Identity provider selected (G-01)                          |
+| 04    | Admission, Student SIS, data migration                               | Admissions                 | 03                                                         |
+| 05    | Academic curriculum, course registration, attendance                 | Academics                  | 04; **timetable not yet available (C-02)**                 |
+| 06    | Timetable, examinations and result engine                            | Timetable and results      | 05                                                         |
+| 07    | Finance, payment gateway, accounting ledger                          | Finance                    | 04 (students), 05 (registrations)                          |
+| 08    | Student, faculty, parent and admin portals                           | Portals                    | 03–07                                                      |
+| 09    | LMS, placements, campus expansion                                    | P1 modules                 | 08; signed pilot demand (ROADMAP Phase 7)                  |
+| 10    | Integrations, AI, analytics, accreditation                           | Intelligence               | 02–09 read models; AI governance (CORE §12)                |
+| 11    | Security, performance, production hardening, deployment              | Hardening                  | All prior prompts                                          |
 
 ## 3. Execution order (approved 2026-12-23, ADR-007)
 
 Validation (§9) found two incorrect dependencies (attendance before timetable; admission fee before finance). The revision keeps the eleven numbers and the phase intent, and moves content:
 
-| Order | Prompt | Content in revised order | Change from brief |
-|---|---|---|---|
-| 02 | Foundation and tenancy | As brief, plus `.gitignore`, idempotency keys, feature flags, pre-tenant lookup path | Added items |
-| 03 | Identity and institution | As brief, plus membership scopes, support grants, platform roles | Added items |
-| 04 | Admission and SIS | As brief; application-fee step behind a flag until 07 (ADR-008) | Fee step gated |
-| 05 | Academics and timetable | Curriculum, courses, offerings, registration, faculty assignment, **timetable slots and publish** | Timetable moved **in** |
-| 06 | Attendance and examination (two sub-deliverables, 06a attendance then 06b exams) | 06a: sessions from published timetable, marking, corrections. 06b: exam registration, eligibility from attendance policy, marks, moderation, result runs, publication | Attendance moved in; exam now depends on attendance |
-| 07 | Finance and payments | As brief; application and exam fees activated here | Unchanged position |
-| 08 | Portals and communications | As brief; basic dashboards per module (C-04) | Dashboards start here |
-| 09 | Campus modules (P1) | As brief | Unchanged |
-| 10 | Integrations, AI, analytics, accreditation | As brief; advanced analytics and read models | Unchanged |
-| 11 | Security, performance, hardening, deployment | As brief | Unchanged |
+| Order | Prompt                                                                           | Content in revised order                                                                                                                                              | Change from brief                                   |
+| ----- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 02    | Foundation and tenancy                                                           | As brief, plus `.gitignore`, idempotency keys, feature flags, pre-tenant lookup path                                                                                  | Added items                                         |
+| 03    | Identity and institution                                                         | As brief, plus membership scopes, support grants, platform roles                                                                                                      | Added items                                         |
+| 04    | Admission and SIS                                                                | As brief; application-fee step behind a flag until 07 (ADR-008)                                                                                                       | Fee step gated                                      |
+| 05    | Academics and timetable                                                          | Curriculum, courses, offerings, registration, faculty assignment, **timetable slots and publish**                                                                     | Timetable moved **in**                              |
+| 06    | Attendance and examination (two sub-deliverables, 06a attendance then 06b exams) | 06a: sessions from published timetable, marking, corrections. 06b: exam registration, eligibility from attendance policy, marks, moderation, result runs, publication | Attendance moved in; exam now depends on attendance |
+| 07    | Finance and payments                                                             | As brief; application and exam fees activated here                                                                                                                    | Unchanged position                                  |
+| 08    | Portals and communications                                                       | As brief; basic dashboards per module (C-04)                                                                                                                          | Dashboards start here                               |
+| 09    | Campus modules (P1)                                                              | As brief                                                                                                                                                              | Unchanged                                           |
+| 10    | Integrations, AI, analytics, accreditation                                       | As brief; advanced analytics and read models                                                                                                                          | Unchanged                                           |
+| 11    | Security, performance, hardening, deployment                                     | As brief                                                                                                                                                              | Unchanged                                           |
 
 **Why 06 combines two domains.** AI-GUIDELINES says not to combine multiple high-risk domains in one agent task. Attendance and examinations are both high-risk. Splitting them needs one extra prompt, which the brief's eleven-prompt structure does not contain. Options for approval: (a) keep 06a and 06b as separately reviewed sub-deliverables with separate PRs; (b) add a prompt and renumber 07–11. Recommendation: (a).
 
@@ -67,6 +67,7 @@ Scope items are what the prompt builds. Out-of-scope items belong to a later pro
 - **Dependencies:** none beyond approvals.
 - **Testing required:** migrations on empty DB; ISO-01 to ISO-14 for the tables that exist (ISO tests for tables added later are added with them); constraint tests; pooled-connection leak test (ISO-07).
 - **Completion criteria:** AC-01 partial (two tenants provisioned by script); ISO suite green; `.gitignore` present before any `.env` could exist; no secrets in tracked files (secret scan output recorded).
+- **Status after implementation (commit `2adf99c`):** met for `.gitignore`, `.env.example`, RLS, composite FKs, pooled-connection leak test, migrations on an empty DB, and the database ISO subset. **Not built, and deferred:** health and readiness endpoints, OpenAPI skeleton, Prisma, `apps/api` and `apps/web`, audit writer service, outbox and idempotency-key writers (tables exist, no code writes them yet), feature-flag evaluation, and the API-level ISO tests. Evidence: `PROMPT_02_EXECUTION_REPORT.md`.
 
 ### Prompt 03 — Identity, RBAC/ABAC and institution administration
 
@@ -168,20 +169,20 @@ Scope items are what the prompt builds. Out-of-scope items belong to a later pro
 
 Each item needs command output or a recorded result. None may be claimed from reading code alone.
 
-| Check | Command category | Evidence |
-|---|---|---|
-| Lint | Project lint script | Output |
-| Typecheck | Project typecheck script | Output |
-| Unit tests | Project test runner | Counts and failures |
-| Integration tests | Against real PostgreSQL | Output |
-| Migrations | Apply to empty DB and to a copy of previous state | Output and durations |
-| Tenant isolation | ISO suite | Output |
-| Authorisation | Matrix tests | Output |
-| Build | Production build | Output |
-| Security | Secret scan; dependency scan | Output |
-| Regression | Full suite at prompt boundary | Output |
-| Read-after-write | Repository test writes then reads | Output |
-| Manual UAT | Scripted steps signed by a named reviewer role | Signed record |
+| Check             | Command category                                  | Evidence             |
+| ----------------- | ------------------------------------------------- | -------------------- |
+| Lint              | Project lint script                               | Output               |
+| Typecheck         | Project typecheck script                          | Output               |
+| Unit tests        | Project test runner                               | Counts and failures  |
+| Integration tests | Against real PostgreSQL                           | Output               |
+| Migrations        | Apply to empty DB and to a copy of previous state | Output and durations |
+| Tenant isolation  | ISO suite                                         | Output               |
+| Authorisation     | Matrix tests                                      | Output               |
+| Build             | Production build                                  | Output               |
+| Security          | Secret scan; dependency scan                      | Output               |
+| Regression        | Full suite at prompt boundary                     | Output               |
+| Read-after-write  | Repository test writes then reads                 | Output               |
+| Manual UAT        | Scripted steps signed by a named reviewer role    | Signed record        |
 
 If a check cannot run, the report says so and gives the reason. A failed check is reported as failed.
 
@@ -211,32 +212,32 @@ The prompt's final report contains:
 
 ## 9. Sequence validation (brief Phase K)
 
-| Check | Result | Detail |
-|---|---|---|
-| Missing prerequisite: identity provider before 03 | Found | G-01; must be decided before 03 starts |
-| Missing prerequisite: region before production infrastructure | Found | G-02; infra work may proceed locally before decision |
-| Incorrect dependency: attendance (05) before timetable (06) | **Found** | Attendance sessions are created from timetable slots (FEATURE "Attendance"; CORE §5). Fixed in §3 (approved) |
-| Incorrect dependency: admission fee (04) before finance (07) | **Found** | Admission journey requires fee confirmation where applicable (PRD §8). Fixed by feature gate (ADR-008, approved) |
-| Incorrect dependency: examination (06) before attendance eligibility | **Found** | Eligibility uses attendance policy (FEATURE "Examinations"). Fixed in §3 (approved) |
-| Dashboards (P0) placed in 10 | **Found** | PRD §7 P0-11. Basic dashboards moved to 08 (approved) |
-| Feature gap: idempotency store before 02 is complete | Found | Add in 02 (G-B) |
-| Feature gap: support grants before any admin console | Found | Add in 03 (G-D) |
-| Feature gap: compliance (consent, retention) before data is collected | Found | Consent in 03/04; retention in 11 is too late for data collected in 04. Recommendation: consent records in 04, retention schedule approved before 04 production use |
-| Feature gap: LMS grading before exam engine | Not an issue | LMS is P1 in 09 |
+| Check                                                                 | Result       | Detail                                                                                                                                                              |
+| --------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Missing prerequisite: identity provider before 03                     | Found        | G-01; must be decided before 03 starts                                                                                                                              |
+| Missing prerequisite: region before production infrastructure         | Found        | G-02; infra work may proceed locally before decision                                                                                                                |
+| Incorrect dependency: attendance (05) before timetable (06)           | **Found**    | Attendance sessions are created from timetable slots (FEATURE "Attendance"; CORE §5). Fixed in §3 (approved)                                                        |
+| Incorrect dependency: admission fee (04) before finance (07)          | **Found**    | Admission journey requires fee confirmation where applicable (PRD §8). Fixed by feature gate (ADR-008, approved)                                                    |
+| Incorrect dependency: examination (06) before attendance eligibility  | **Found**    | Eligibility uses attendance policy (FEATURE "Examinations"). Fixed in §3 (approved)                                                                                 |
+| Dashboards (P0) placed in 10                                          | **Found**    | PRD §7 P0-11. Basic dashboards moved to 08 (approved)                                                                                                               |
+| Feature gap: idempotency store before 02 is complete                  | Found        | Add in 02 (G-B)                                                                                                                                                     |
+| Feature gap: support grants before any admin console                  | Found        | Add in 03 (G-D)                                                                                                                                                     |
+| Feature gap: compliance (consent, retention) before data is collected | Found        | Consent in 03/04; retention in 11 is too late for data collected in 04. Recommendation: consent records in 04, retention schedule approved before 04 production use |
+| Feature gap: LMS grading before exam engine                           | Not an issue | LMS is P1 in 09                                                                                                                                                     |
 
 ## 10. Remaining user decisions
 
 Each decision blocks a named prompt. These are the only items to bring to the product owner:
 
-| # | Decision | Blocks | Reference |
-|---|---|---|---|
-| D1 | Resolved: revised order (§3) approved on 2026-12-23, with the 06a/06b split | — | ADR-007 |
-| D2 | Identity provider | 03 | G-01 |
-| D3 | Cloud region and data residency | 11 (production) | G-02 |
-| D4 | Tenancy default and enterprise path | 02 | G-03 |
-| D5 | Is application fee P0, or deferred until finance | 04 | ADR-008 |
-| D6 | Attendance and grading policy values, with institution examples | 06 | G-05 |
-| D7 | Support-grant workflow and maximum duration | 03 | T-04 |
-| D8 | Bulk-communication approver | 08 | `10` §7 |
-| D9 | Retention periods and legal review | 04 (consent), 11 | G-06 |
-| D10 | Whether the blueprint's 99.9% and RPO/RTO targets are contractual or internal | 11 | PERF-D2 |
+| #   | Decision                                                                      | Blocks           | Reference |
+| --- | ----------------------------------------------------------------------------- | ---------------- | --------- |
+| D1  | Resolved: revised order (§3) approved on 2026-12-23, with the 06a/06b split   | —                | ADR-007   |
+| D2  | Identity provider                                                             | 03               | G-01      |
+| D3  | Cloud region and data residency                                               | 11 (production)  | G-02      |
+| D4  | Tenancy default and enterprise path                                           | 02               | G-03      |
+| D5  | Is application fee P0, or deferred until finance                              | 04               | ADR-008   |
+| D6  | Attendance and grading policy values, with institution examples               | 06               | G-05      |
+| D7  | Support-grant workflow and maximum duration                                   | 03               | T-04      |
+| D8  | Bulk-communication approver                                                   | 08               | `10` §7   |
+| D9  | Retention periods and legal review                                            | 04 (consent), 11 | G-06      |
+| D10 | Whether the blueprint's 99.9% and RPO/RTO targets are contractual or internal | 11               | PERF-D2   |
