@@ -1,0 +1,2 @@
+# Store and check out text with LF endings on every platform (Prettier endOfLine: lf).
+* text=auto eol=lf
