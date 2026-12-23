@@ -29,14 +29,14 @@ async function main(): Promise<void> {
   const app = createPool(appUrl, 2);
   try {
     const existing = await app.query<{ tenant_id: string }>(
-      "SELECT tenant_id FROM resolve_tenant_by_slug($1)",
+      "SELECT tenant_id FROM erp_private.resolve_tenant_by_slug($1)",
       [SEED_SLUG],
     );
     let tenantId = existing.rows[0]?.tenant_id;
 
     if (tenantId === undefined) {
       const created = await platform.query<{ id: string }>(
-        "SELECT provision_tenant($1, $2, $3, $4, $5, $6, $7, $8) AS id",
+        "SELECT erp_private.provision_tenant($1, $2, $3, $4, $5, $6, $7, $8) AS id",
         [
           SEED_SLUG,
           "Development Institute",
@@ -50,7 +50,7 @@ async function main(): Promise<void> {
       );
       tenantId = created.rows[0]?.id;
       if (tenantId === undefined) throw new Error("provision_tenant returned no id");
-      await platform.query("SELECT set_tenant_status($1, 'active', $2, $3, $4)", [
+      await platform.query("SELECT erp_private.set_tenant_status($1, 'active', $2, $3, $4)", [
         tenantId,
         OPERATOR,
         "development seed",
