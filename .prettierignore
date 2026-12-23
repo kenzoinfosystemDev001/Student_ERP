@@ -12,3 +12,5 @@
 README.md
 PACKAGE-MANIFEST.json
 package-lock.json
+
+.next/

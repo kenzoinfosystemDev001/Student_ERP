@@ -76,6 +76,12 @@ async function main(): Promise<void> {
         [tenantId],
       );
       await tx.query(
+        `INSERT INTO tenant_domains (tenant_id, hostname, verification_status)
+         VALUES ($1, 'dev.localhost', 'verified')
+         ON CONFLICT (hostname) DO NOTHING`,
+        [tenantId],
+      );
+      await tx.query(
         `INSERT INTO academic_years (tenant_id, code, starts_on, ends_on, status)
          VALUES ($1, '2026-27', '2026-07-01', '2027-06-30', 'planned')
          ON CONFLICT (tenant_id, code) DO NOTHING`,

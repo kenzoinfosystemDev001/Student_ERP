@@ -37,13 +37,14 @@ afterAll(async () => {
 });
 
 describe("migration history", () => {
-  it("records exactly the two foundation migrations in order", async () => {
+  it("records exactly the three migrations in order", async () => {
     const result = await migrator.query<{ name: string }>(
       "SELECT name FROM schema_migrations ORDER BY name",
     );
     expect(result.rows.map((row) => row.name)).toEqual([
       "0001_tenancy_foundation.sql",
       "0002_row_level_security.sql",
+      "0003_identity_and_authorization.sql",
     ]);
   });
 
@@ -54,7 +55,7 @@ describe("migration history", () => {
     try {
       const result = await runMigrations(client, files);
       expect(result.applied).toEqual([]);
-      expect(result.skipped).toHaveLength(2);
+      expect(result.skipped).toHaveLength(3);
     } finally {
       client.release();
     }

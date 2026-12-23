@@ -73,3 +73,18 @@ Run: `npm run migrate` with `MIGRATION_DATABASE_URL` set. The URL is never print
 - No connection-level pool sizing or statement timeouts are configured yet.
 - Hostname verification (DNS/TXT proof) is not implemented; `tenant_domains.verification_status` is data only.
 - Backups, PITR, and restore drills are not configured (ADR pending).
+
+## 11. Identity and authorization tables (migration 0003)
+
+Added in Prompt 03, Stage 2. Provider-independent: no credentials, no sessions.
+
+| Table                      | Tenant-scoped | Notes                                                                                                                                                                                       |
+| -------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                    | No (global)   | Visible only through a membership in the current tenant (RLS). No password columns. `external_subject` is reserved for a future OIDC provider.                                              |
+| `institution_memberships`  | Yes           | One user, one membership per institution.                                                                                                                                                   |
+| `roles`                    | Yes           | `is_system` cannot be set or changed by the runtime role (column privileges and a trigger). System roles come from `erp_private.provision_system_role`, callable only by the platform role. |
+| `role_permissions`         | Yes           | Permission codes are checked by format here; the registry check is in code.                                                                                                                 |
+| `role_assignments`         | Yes           | Scope is institution, campus or department. Campus and department references are composite foreign keys, so they must belong to the same tenant.                                            |
+| `institution_audit_events` | Yes           | Append-only (trigger). Read and insert only for the owning tenant.                                                                                                                          |
+
+Tests: `packages/database/tests/identity.test.ts` (28 tests). A mutation check that weakened the user-visibility policy failed one of them.
