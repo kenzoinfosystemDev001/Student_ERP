@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment and secrets (never commit real values)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+credentials*.json
+
+# Build output
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Logs and local data
+*.log
+npm-debug.log*
+pgdata/
+data/
+.DS_Store
+Thumbs.db
+
+# Editor and tool state
+.vscode/
+.idea/
+.claude/settings.local.json
