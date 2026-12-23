@@ -15,25 +15,25 @@ These standards stop different prompts from inventing different conventions. Whe
 
 ## 2. Naming
 
-| Item | Convention | Example | Source |
-|---|---|---|---|
-| Database tables | plural snake_case | `student_enrollments` | SCHEMA §Recommended conventions |
-| Columns | snake_case | `tenant_id`, `created_at` | SCHEMA |
-| Primary keys | UUID named `id` | `id uuid` | DATABASE §1 |
-| Foreign keys | `{referenced_singular}_id` | `student_id` | Recommendation |
-| Constraints | `uq_`, `fk_`, `ck_`, `ix_` prefixes | `uq_students_tenant_number` | SCHEMA examples |
-| Timestamps | `*_at` (timestamptz), dates `*_on` | `submitted_at`, `starts_on` | DATABASE §3 |
-| Status values | lowercase snake_case strings | `offer_issued` | CORE (state names) |
-| TypeScript files | kebab-case | `student-enrollment.service.ts` | Recommendation |
-| TypeScript types/classes | PascalCase | `StudentEnrollment` | Recommendation |
-| Functions and variables | camelCase | `registerCourse` | Recommendation |
-| Constants | UPPER_SNAKE | `MAX_BULK_RECORDS` | Recommendation |
-| React components | PascalCase files and names | `StudentProfileCard.tsx` | Recommendation |
-| API paths | kebab-case, plural nouns | `/course-offerings` | API-CONTRACTS §4 |
-| JSON fields | camelCase | `studentNumber` | API-CONTRACTS §5 |
-| Error codes | UPPER_SNAKE | `VALIDATION_ERROR` | API-CONTRACTS §3 |
-| Permission codes | `module.resource.action` | `sis.student.update` | Recommendation (no source list exists) |
-| Events | `domain.aggregate.verb` past tense | `admission.application.accepted` | SYSTEM-ARCHITECTURE §7 |
+| Item                     | Convention                          | Example                          | Source                                 |
+| ------------------------ | ----------------------------------- | -------------------------------- | -------------------------------------- |
+| Database tables          | plural snake_case                   | `student_enrollments`            | SCHEMA §Recommended conventions        |
+| Columns                  | snake_case                          | `tenant_id`, `created_at`        | SCHEMA                                 |
+| Primary keys             | UUID named `id`                     | `id uuid`                        | DATABASE §1                            |
+| Foreign keys             | `{referenced_singular}_id`          | `student_id`                     | Recommendation                         |
+| Constraints              | `uq_`, `fk_`, `ck_`, `ix_` prefixes | `uq_students_tenant_number`      | SCHEMA examples                        |
+| Timestamps               | `*_at` (timestamptz), dates `*_on`  | `submitted_at`, `starts_on`      | DATABASE §3                            |
+| Status values            | lowercase snake_case strings        | `offer_issued`                   | CORE (state names)                     |
+| TypeScript files         | kebab-case                          | `student-enrollment.service.ts`  | Recommendation                         |
+| TypeScript types/classes | PascalCase                          | `StudentEnrollment`              | Recommendation                         |
+| Functions and variables  | camelCase                           | `registerCourse`                 | Recommendation                         |
+| Constants                | UPPER_SNAKE                         | `MAX_BULK_RECORDS`               | Recommendation                         |
+| React components         | PascalCase files and names          | `StudentProfileCard.tsx`         | Recommendation                         |
+| API paths                | kebab-case, plural nouns            | `/course-offerings`              | API-CONTRACTS §4                       |
+| JSON fields              | camelCase                           | `studentNumber`                  | API-CONTRACTS §5                       |
+| Error codes              | UPPER_SNAKE                         | `VALIDATION_ERROR`               | API-CONTRACTS §3                       |
+| Permission codes         | `module.resource.action`            | `sis.student.update`             | Recommendation (no source list exists) |
+| Events                   | `domain.aggregate.verb` past tense  | `admission.application.accepted` | SYSTEM-ARCHITECTURE §7                 |
 
 **Spelling:** the source uses American spelling in identifiers (`enrollment`, `authorization`). Use it in code and in identifiers. Prose in documents may follow the source. This prevents `enrolment` and `enrollment` both appearing.
 

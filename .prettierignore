@@ -1,0 +1,14 @@
+# Source blueprint documents supplied by the owner: not reformatted.
+01-product/
+02-architecture/
+03-data/
+04-domain-logic/
+05-api/
+06-data-flows/
+07-security-compliance/
+08-operations/
+09-execution/
+10-quality/
+README.md
+PACKAGE-MANIFEST.json
+package-lock.json

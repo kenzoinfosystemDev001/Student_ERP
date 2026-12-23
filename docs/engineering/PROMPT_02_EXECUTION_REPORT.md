@@ -12,30 +12,30 @@ Branch: `docs/engineering-governance` (working tree, **uncommitted**). Base comm
 
 ## 2. What was built
 
-| Area | Files |
-|---|---|
+| Area      | Files                                                                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Workspace | `package.json` (npm workspaces, root scripts), `package-lock.json`, `tsconfig.base.json`, `eslint.config.mjs`, `.prettierrc.json`, `.gitignore`, `.env.example` |
-| Config | `packages/config/src/env.ts` (zod, redacted errors, TLS rule), tests |
-| Database | migrations `0001`, `0002`; `migrate.ts`; `tenant-context.ts`; `tenant-lifecycle.ts`; `pool.ts`; CLIs `migrate.ts`, `seed.ts`; tests |
-| Infra | `infrastructure/database/bootstrap-roles.sql`, `infrastructure/docker/docker-compose.yml` |
-| CI | `.github/workflows/ci.yml` |
-| Docs | `docs/engineering/DATABASE_FOUNDATION.md`, this report |
+| Config    | `packages/config/src/env.ts` (zod, redacted errors, TLS rule), tests                                                                                            |
+| Database  | migrations `0001`, `0002`; `migrate.ts`; `tenant-context.ts`; `tenant-lifecycle.ts`; `pool.ts`; CLIs `migrate.ts`, `seed.ts`; tests                             |
+| Infra     | `infrastructure/database/bootstrap-roles.sql`, `infrastructure/docker/docker-compose.yml`                                                                       |
+| CI        | `.github/workflows/ci.yml`                                                                                                                                      |
+| Docs      | `docs/engineering/DATABASE_FOUNDATION.md`, this report                                                                                                          |
 
 ## 3. Verification (real output, this machine)
 
-| Gate | Command | Result |
-|---|---|---|
-| Format | `npx prettier --check ...` | All matched files use Prettier code style |
-| Lint | `npx eslint .` | exit 0, no problems |
-| Typecheck | `npm run typecheck` | exit 0, no errors |
-| Build | `npm run build` | exit 0, `dist/` emitted for both packages |
-| Config tests | `npm test` in `packages/config` | 7 passed |
-| Database tests | `npm test` in `packages/database` | 47 passed (4 files) |
-| Migration CLI | run twice on a throwaway PostgreSQL 17 | run 1: 2 applied; run 2: 0 applied, 2 already applied |
-| Seed | run twice on a throwaway PostgreSQL 17 | counts after two runs: 1 tenant, 1 campus, 1 department, 1 academic year |
-| Mutation | campus RLS policy changed to `USING (true)` | 12 of 22 isolation tests failed; file restored and verified |
-| CI YAML | parsed with js-yaml | 1 job, 8 steps |
-| Compose YAML | parsed with js-yaml | service `postgres` |
+| Gate           | Command                                     | Result                                                                   |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------------------ |
+| Format         | `npx prettier --check ...`                  | All matched files use Prettier code style                                |
+| Lint           | `npx eslint .`                              | exit 0, no problems                                                      |
+| Typecheck      | `npm run typecheck`                         | exit 0, no errors                                                        |
+| Build          | `npm run build`                             | exit 0, `dist/` emitted for both packages                                |
+| Config tests   | `npm test` in `packages/config`             | 7 passed                                                                 |
+| Database tests | `npm test` in `packages/database`           | 47 passed (4 files)                                                      |
+| Migration CLI  | run twice on a throwaway PostgreSQL 17      | run 1: 2 applied; run 2: 0 applied, 2 already applied                    |
+| Seed           | run twice on a throwaway PostgreSQL 17      | counts after two runs: 1 tenant, 1 campus, 1 department, 1 academic year |
+| Mutation       | campus RLS policy changed to `USING (true)` | 12 of 22 isolation tests failed; file restored and verified              |
+| CI YAML        | parsed with js-yaml                         | 1 job, 8 steps                                                           |
+| Compose YAML   | parsed with js-yaml                         | service `postgres`                                                       |
 
 Database test breakdown: isolation 22, migrations 10, host resolution 7, unit 8. Test files run one at a time (`fileParallelism: false`) because each starts its own cluster.
 
@@ -48,22 +48,22 @@ Database test breakdown: isolation 22, migrations 10, host resolution 7, unit 8.
 
 ## 4. Acceptance against the prompt
 
-| Requirement | Status |
-|---|---|
-| Monorepo with shared config | Done (npm workspaces, two packages) |
-| Strict TypeScript, lint, format | Done, passing |
-| Tenant model, shared schema with `tenant_id` | Done |
-| RLS fail-closed, FORCE on all tenant tables | Done, tested |
-| Runtime role cannot bypass RLS | Done, tested (privilege and attribute checks) |
-| Composite tenant-safe foreign keys | Done, tested (ISO-04) |
-| Lifecycle enforced in DB and TS, parity tested | Done (36 pairs) |
-| Append-only platform audit log | Done, tested |
-| Forward-only migrations with checksums | Done, tested |
-| Env validation, no secret values in errors | Done, tested |
-| Idempotent seed, refuses production | Done, verified twice |
-| CI workflow | Written and YAML-valid. **Has not run on GitHub.** |
-| Local Postgres compose | Written and YAML-valid. **Container not started (Docker not running).** |
-| Integration tests against real Postgres | Done (embedded PostgreSQL 17.12 binaries) |
+| Requirement                                    | Status                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------- |
+| Monorepo with shared config                    | Done (npm workspaces, two packages)                                     |
+| Strict TypeScript, lint, format                | Done, passing                                                           |
+| Tenant model, shared schema with `tenant_id`   | Done                                                                    |
+| RLS fail-closed, FORCE on all tenant tables    | Done, tested                                                            |
+| Runtime role cannot bypass RLS                 | Done, tested (privilege and attribute checks)                           |
+| Composite tenant-safe foreign keys             | Done, tested (ISO-04)                                                   |
+| Lifecycle enforced in DB and TS, parity tested | Done (36 pairs)                                                         |
+| Append-only platform audit log                 | Done, tested                                                            |
+| Forward-only migrations with checksums         | Done, tested                                                            |
+| Env validation, no secret values in errors     | Done, tested                                                            |
+| Idempotent seed, refuses production            | Done, verified twice                                                    |
+| CI workflow                                    | Written and YAML-valid. **Has not run on GitHub.**                      |
+| Local Postgres compose                         | Written and YAML-valid. **Container not started (Docker not running).** |
+| Integration tests against real Postgres        | Done (embedded PostgreSQL 17.12 binaries)                               |
 
 ## 5. Not done, and why
 

@@ -1,6 +1,6 @@
 # 04 — Multi-Tenancy Governance
 
-**Date:** 2026-12-23 · **Status:** Tenancy default proposed (ADR-003, pending approval G-03) · **Derived from:** DATABASE-DESIGN §1, §5; SCHEMA-IMPLEMENTATION-NOTES (RLS); SECURITY §3–4; TESTING §2; FEATURE-CATALOGUE "Tenant administration".
+**Date:** 2026-12-23 · **Status:** Tenancy default (ADR-003, pending approval G-03) implemented in Prompt 02 as option A; approval still open · **Derived from:** DATABASE-DESIGN §1, §5; SCHEMA-IMPLEMENTATION-NOTES (RLS); SECURITY §3–4; TESTING §2; FEATURE-CATALOGUE "Tenant administration".
 
 Multi-tenancy is a foundation requirement. A leak between institutions is a **critical** incident (PERFORMANCE §9, RELEASE-CHECKLIST rollback triggers). This document sets the rules that prompts 02–11 must follow.
 
@@ -8,12 +8,12 @@ Multi-tenancy is a foundation requirement. A leak between institutions is a **cr
 
 ## 1. Tenancy model evaluation
 
-| Option | Isolation | Cost per tenant | Operational cost | Fit for this product | Verdict |
-|---|---|---|---|---|---|
-| A. Shared database, shared schema, `tenant_id` on every tenant-owned row, composite FKs, RLS, app authorisation | Logical; strong when layers are tested | Near zero | One migration path; noisy-neighbour risk handled by quotas | Matches the blueprint's table design and ADR-003 | **Recommended default** |
-| B. Shared database, one schema per tenant | Stronger separation of names and grants | Medium: N schemas to migrate | Migrations ×N; long-running migrations for big tenants | Adds schema-drift risk across hundreds of tenants | Not recommended |
-| C. Database per tenant | Strongest logical separation | High | Connection and backup management ×N | Suitable only for dedicated enterprise deployments | **Enterprise option** (PRD §1, ADR-003), not built in P0 |
-| D. Hybrid: A by default, C for contracted enterprise tenants | As C for those tenants | Mixed | Two deployment paths | Long-term option, matches PRD "dedicated deployment" | Design the boundary now; build later |
+| Option                                                                                                          | Isolation                               | Cost per tenant              | Operational cost                                           | Fit for this product                                 | Verdict                                                  |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ---------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| A. Shared database, shared schema, `tenant_id` on every tenant-owned row, composite FKs, RLS, app authorisation | Logical; strong when layers are tested  | Near zero                    | One migration path; noisy-neighbour risk handled by quotas | Matches the blueprint's table design and ADR-003     | **Recommended default**                                  |
+| B. Shared database, one schema per tenant                                                                       | Stronger separation of names and grants | Medium: N schemas to migrate | Migrations ×N; long-running migrations for big tenants     | Adds schema-drift risk across hundreds of tenants    | Not recommended                                          |
+| C. Database per tenant                                                                                          | Strongest logical separation            | High                         | Connection and backup management ×N                        | Suitable only for dedicated enterprise deployments   | **Enterprise option** (PRD §1, ADR-003), not built in P0 |
+| D. Hybrid: A by default, C for contracted enterprise tenants                                                    | As C for those tenants                  | Mixed                        | Two deployment paths                                       | Long-term option, matches PRD "dedicated deployment" | Design the boundary now; build later                     |
 
 **Decision requested (G-03):** accept A as the default and D as the future path. Until approved, code must work with A only and must not hard-code a single database name or connection string per tenant. Recommend passing a tenant-aware connection resolver interface from prompt 02 so that D can be added without rewriting modules.
 
@@ -82,14 +82,14 @@ Rules:
 
 ## 8. Isolation layers (defence in depth)
 
-| Layer | Mechanism | What it prevents | Limit |
-|---|---|---|---|
-| 1. Authentication | Session bound to membership | Anonymous access | Does not prevent authorised-user misuse |
-| 2. Authorisation | Resource lookup filtered by tenant and scope; default deny | IDOR, cross-tenant reads | Depends on every endpoint doing it |
-| 3. Repository | Every tenant-owned query includes `tenant_id` | Accidental unscoped queries | Developer discipline; enforced by lint and tests |
-| 4. Composite FKs | `(tenant_id, parent_id)` references | Child linked to another tenant's parent | Only covers declared relations |
-| 5. RLS | Policy on `current_setting('app.tenant_id')` with FORCE | Missed filters in queries | Bypassed by superuser or BYPASSRLS roles; see §9 |
-| 6. Tests | Isolation suite (§13) | Regressions | Only as good as coverage |
+| Layer             | Mechanism                                                  | What it prevents                        | Limit                                            |
+| ----------------- | ---------------------------------------------------------- | --------------------------------------- | ------------------------------------------------ |
+| 1. Authentication | Session bound to membership                                | Anonymous access                        | Does not prevent authorised-user misuse          |
+| 2. Authorisation  | Resource lookup filtered by tenant and scope; default deny | IDOR, cross-tenant reads                | Depends on every endpoint doing it               |
+| 3. Repository     | Every tenant-owned query includes `tenant_id`              | Accidental unscoped queries             | Developer discipline; enforced by lint and tests |
+| 4. Composite FKs  | `(tenant_id, parent_id)` references                        | Child linked to another tenant's parent | Only covers declared relations                   |
+| 5. RLS            | Policy on `current_setting('app.tenant_id')` with FORCE    | Missed filters in queries               | Bypassed by superuser or BYPASSRLS roles; see §9 |
+| 6. Tests          | Isolation suite (§13)                                      | Regressions                             | Only as good as coverage                         |
 
 No layer is sufficient alone. RLS is not a replacement for application authorisation (SECURITY §4: "defence in depth").
 
@@ -108,7 +108,7 @@ Findings:
 5. **Platform operators.** Cross-tenant platform reads must not use a bypass role in the request path. Use a separate break-glass role used only by audited jobs, with time-limited credentials.
 6. **Scope is not RLS.** Campus, department and programme restrictions are not tenant boundaries and RLS cannot express them cheaply. They are enforced in application authorisation and tested in the same suite.
 7. **Index support.** Policies add a predicate to every query. Each tenant-owned table needs an index whose leading column is `tenant_id` (DATABASE §6).
-8. **Prisma compatibility.** Prisma's query engine has no native RLS support. Tenant context must be set in the same interactive transaction as the query. Verify this with the pooler in use (PgBouncer transaction mode is compatible with `set_config(..., true)`; session mode is needed only for certain features). Verify in prompt 02.
+8. **Prisma compatibility.** Prisma's query engine has no native RLS support. Tenant context must be set in the same interactive transaction as the query. **Status after Prompt 02:** the database layer sets context inside every transaction (`withTenantTransaction`) and is tested without Prisma. Prisma is not chosen; the pooler check (PgBouncer transaction mode) is not yet verified and stays open.
 9. **Null tenant rows.** `roles`, `subscription_plans` and `audit_events` with a platform actor may have NULL or platform ids. Each needs an explicit policy. Do not add `OR tenant_id IS NULL` to the tenant policy; it would expose global rows to every tenant.
 
 ## 10. Caching, files, jobs, reporting
@@ -145,31 +145,31 @@ Findings:
 
 Every test in this suite runs in CI against a real PostgreSQL instance, with two tenants (A and B) provisioned independently (PRD §12). Each test asserts zero data leakage and records evidence.
 
-| ID | Layer | Test | Pass condition |
-|---|---|---|---|
-| ISO-01 | API | Tenant A user requests B's student, invoice, result, document and export by id | `404` (concealed) or `403`; no B data in body or headers |
-| ISO-02 | API | Tenant A user updates or deletes B's student | Rejected; B record unchanged; no audit event under A |
-| ISO-03 | DB | App role with context A selects B rows from every tenant-owned table | Zero rows |
-| ISO-04 | DB | Insert child in tenant A referencing parent in tenant B | Foreign key violation |
-| ISO-05 | DB | Query with no tenant context, and with blank context | Zero rows or a controlled error; never all rows |
-| ISO-06 | DB | Application role is not superuser, not `BYPASSRLS`, not table owner | Catalogue query shows the expected flags |
-| ISO-07 | DB | Concurrent transactions alternating contexts A and B on one pooled connection pool | No transaction sees the other tenant's rows |
-| ISO-08 | Cache | Cache write for A, read as B with same logical key | Miss; B never receives A's value |
-| ISO-09 | Storage | Signed-URL request for B's document with A's session | Refused before URL generation |
-| ISO-10 | Jobs | Enqueue job for tenant A with B's aggregate id | Worker rejects; dead-letter; no B write |
-| ISO-11 | Search | A searches for a name that exists only in B | No result; no count difference |
-| ISO-12 | Reporting | A requests report or export id created by B | `404` |
-| ISO-13 | Webhook | Valid signature from provider account of B delivered to A's route | Rejected; no payment created |
-| ISO-14 | Admin | Support grant expired, or wrong tenant | Access refused; attempt audited |
+| ID     | Layer     | Test                                                                               | Pass condition                                           |
+| ------ | --------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| ISO-01 | API       | Tenant A user requests B's student, invoice, result, document and export by id     | `404` (concealed) or `403`; no B data in body or headers |
+| ISO-02 | API       | Tenant A user updates or deletes B's student                                       | Rejected; B record unchanged; no audit event under A     |
+| ISO-03 | DB        | App role with context A selects B rows from every tenant-owned table               | Zero rows                                                |
+| ISO-04 | DB        | Insert child in tenant A referencing parent in tenant B                            | Foreign key violation                                    |
+| ISO-05 | DB        | Query with no tenant context, and with blank context                               | Zero rows or a controlled error; never all rows          |
+| ISO-06 | DB        | Application role is not superuser, not `BYPASSRLS`, not table owner                | Catalogue query shows the expected flags                 |
+| ISO-07 | DB        | Concurrent transactions alternating contexts A and B on one pooled connection pool | No transaction sees the other tenant's rows              |
+| ISO-08 | Cache     | Cache write for A, read as B with same logical key                                 | Miss; B never receives A's value                         |
+| ISO-09 | Storage   | Signed-URL request for B's document with A's session                               | Refused before URL generation                            |
+| ISO-10 | Jobs      | Enqueue job for tenant A with B's aggregate id                                     | Worker rejects; dead-letter; no B write                  |
+| ISO-11 | Search    | A searches for a name that exists only in B                                        | No result; no count difference                           |
+| ISO-12 | Reporting | A requests report or export id created by B                                        | `404`                                                    |
+| ISO-13 | Webhook   | Valid signature from provider account of B delivered to A's route                  | Rejected; no payment created                             |
+| ISO-14 | Admin     | Support grant expired, or wrong tenant                                             | Access refused; attempt audited                          |
 
 Test data is synthetic. No production data is used in tests (ENGINEERING-STANDARDS §9).
 
 ## 14. Open decisions (all require approval)
 
-| ID | Decision | Owner |
-|---|---|---|
+| ID   | Decision                                                | Owner                            |
+| ---- | ------------------------------------------------------- | -------------------------------- |
 | T-01 | Accept shared-schema default and enterprise path (G-03) | Product owner and technical lead |
-| T-02 | Per-tenant restore and export format | Product owner, operations |
-| T-03 | Tenant deletion mechanism and retention periods | Legal, institutions |
-| T-04 | Support-grant approval workflow and maximum duration | Security, product owner |
-| T-05 | Whether custom domains are P0 | Product owner |
+| T-02 | Per-tenant restore and export format                    | Product owner, operations        |
+| T-03 | Tenant deletion mechanism and retention periods         | Legal, institutions              |
+| T-04 | Support-grant approval workflow and maximum duration    | Security, product owner          |
+| T-05 | Whether custom domains are P0                           | Product owner                    |

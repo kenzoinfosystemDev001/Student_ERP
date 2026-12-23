@@ -10,12 +10,12 @@ Status: implemented and verified locally against PostgreSQL 17.12. Scope is the 
 
 ## 2. Roles (`infrastructure/database/bootstrap-roles.sql`)
 
-| Role | Login | BYPASSRLS | Purpose |
-|---|---|---|---|
-| `erp_lookup` | no | yes | Non-login owner of the SECURITY DEFINER functions in `erp_private`. |
-| `erp_migrator` | yes | no | Owns tables; runs migrations. Member of `erp_lookup`. |
-| `erp_app` | yes | no | Runtime role. NOINHERIT, not an owner, subject to RLS. |
-| `erp_platform_admin` | yes | no | Platform operations, through functions only. |
+| Role                 | Login | BYPASSRLS | Purpose                                                             |
+| -------------------- | ----- | --------- | ------------------------------------------------------------------- |
+| `erp_lookup`         | no    | yes       | Non-login owner of the SECURITY DEFINER functions in `erp_private`. |
+| `erp_migrator`       | yes   | no        | Owns tables; runs migrations. Member of `erp_lookup`.               |
+| `erp_app`            | yes   | no        | Runtime role. NOINHERIT, not an owner, subject to RLS.              |
+| `erp_platform_admin` | yes   | no        | Platform operations, through functions only.                        |
 
 Passwords are never in the script. Each deployment sets them. `PUBLIC` loses CREATE on `public`.
 

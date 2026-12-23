@@ -112,13 +112,13 @@ flowchart TB
 
 Layers inside `apps/api`, per module:
 
-| Layer | Contains | Must not contain |
-|---|---|---|
-| Controller | HTTP mapping, DTO validation, error mapping | Business rules, direct DB access |
-| Application service | Command handling: authenticate, scope, authorise, validate, transact, audit, outbox | HTTP types |
-| Domain | Entities, state machines, calculations, invariants (pure TypeScript) | Framework imports, I/O |
-| Repository | Tenant-scoped queries, owned by the module | Queries against another module's tables |
-| Adapter | Payment, messaging, storage, identity provider | Business decisions |
+| Layer               | Contains                                                                            | Must not contain                        |
+| ------------------- | ----------------------------------------------------------------------------------- | --------------------------------------- |
+| Controller          | HTTP mapping, DTO validation, error mapping                                         | Business rules, direct DB access        |
+| Application service | Command handling: authenticate, scope, authorise, validate, transact, audit, outbox | HTTP types                              |
+| Domain              | Entities, state machines, calculations, invariants (pure TypeScript)                | Framework imports, I/O                  |
+| Repository          | Tenant-scoped queries, owned by the module                                          | Queries against another module's tables |
+| Adapter             | Payment, messaging, storage, identity provider                                      | Business decisions                      |
 
 Every command follows CORE-BUSINESS-LOGIC §1: authenticate → resolve membership and scope → authorise → validate → transact → persist state with audit and outbox → return a stable id.
 
@@ -225,7 +225,7 @@ sequenceDiagram
   A-->>U: Response or 403 or 404
 ```
 
-Open design item: the `Lookup tenant domain` and `Load memberships` steps run before tenant context exists. They must use a narrow, audited database path and must not return data from other tenants. Design in prompt 02; test in prompt 03.
+Open design item (partly resolved in Prompt 02): the `Lookup tenant domain` step runs before tenant context exists. It now uses the narrow `SECURITY DEFINER` function `erp_private.resolve_tenant_by_hostname`, which returns only the tenant id, slug, legal name and status for verified hostnames (tested in `host-resolution.test.ts`). The `Load memberships` step is not built; it is due in prompt 03.
 
 ## 11. Core data-flow overview
 
@@ -312,36 +312,36 @@ Full environment rules are in `08-DEVELOPMENT_AND_DEPLOYMENT_GOVERNANCE.md`.
 
 Full register in `09-ARCHITECTURE_DECISION_RECORD.md`. Summary:
 
-| Layer | Decision | Status |
-|---|---|---|
-| Architecture | Modular monolith with worker processes | Proposed |
-| Web | Next.js + TypeScript | Proposed (documented default) |
-| API | NestJS + TypeScript | Proposed (documented default) |
-| ORM | Prisma plus reviewed SQL for RLS, partial indexes and constraints | Proposed; limits noted in ADR |
-| Database | PostgreSQL | Proposed |
-| Queue and cache | Redis with BullMQ | Proposed; consistency rules in `07-PERFORMANCE_AND_SCALABILITY.md` |
-| Object storage | Private S3 | Proposed |
-| Identity | Mature OIDC provider, not chosen | **Pending approval** |
-| Cloud | AWS ECS Fargate, RDS, CloudFront, WAF | Proposed; region **pending approval** |
-| IaC | Terraform | Proposed |
-| CI/CD | GitHub Actions | Proposed |
-| Observability | OpenTelemetry, CloudWatch, Sentry | Proposed |
+| Layer           | Decision                                                          | Status                                                             |
+| --------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Architecture    | Modular monolith with worker processes                            | Proposed                                                           |
+| Web             | Next.js + TypeScript                                              | Proposed (documented default)                                      |
+| API             | NestJS + TypeScript                                               | Proposed (documented default)                                      |
+| ORM             | Prisma plus reviewed SQL for RLS, partial indexes and constraints | Proposed; limits noted in ADR                                      |
+| Database        | PostgreSQL                                                        | Proposed                                                           |
+| Queue and cache | Redis with BullMQ                                                 | Proposed; consistency rules in `07-PERFORMANCE_AND_SCALABILITY.md` |
+| Object storage  | Private S3                                                        | Proposed                                                           |
+| Identity        | Mature OIDC provider, not chosen                                  | **Pending approval**                                               |
+| Cloud           | AWS ECS Fargate, RDS, CloudFront, WAF                             | Proposed; region **pending approval**                              |
+| IaC             | Terraform                                                         | Proposed                                                           |
+| CI/CD           | GitHub Actions                                                    | Proposed                                                           |
+| Observability   | OpenTelemetry, CloudWatch, Sentry                                 | Proposed                                                           |
 
 ## 16. Architecture verification status
 
-| Diagram | Parser result (Mermaid 11) | Note |
-|---|---|---|
-| §2 System context | Pass | |
-| §3 Repository structure | Pass | |
-| §4 Component | Pass | |
-| §8 Module dependency | Pass | Also checked by reading: no cycles. |
-| §9 Multi-tenant | Pass | |
-| §10 Auth sequence | Pass | |
-| §11 Data flow | Pass | |
-| §12 Integrations | Pass | |
-| §13 Deployment | Pass | |
-| §14 Environments | Pass | |
+| Diagram                 | Parser result (Mermaid 11) | Note                                |
+| ----------------------- | -------------------------- | ----------------------------------- |
+| §2 System context       | Pass                       |                                     |
+| §3 Repository structure | Pass                       |                                     |
+| §4 Component            | Pass                       |                                     |
+| §8 Module dependency    | Pass                       | Also checked by reading: no cycles. |
+| §9 Multi-tenant         | Pass                       |                                     |
+| §10 Auth sequence       | Pass                       |                                     |
+| §11 Data flow           | Pass                       |                                     |
+| §12 Integrations        | Pass                       |                                     |
+| §13 Deployment          | Pass                       |                                     |
+| §14 Environments        | Pass                       |                                     |
 
 ## 17. Diagram validation
 
-Method: every ```` ```mermaid ```` block was parsed with the Mermaid 11 parser (`mermaid.parse`) under jsdom, in a scratch directory outside the repository. Result: 10 of 10 blocks parse. Parsing checks syntax only. It does not check that the diagram is correct. Correctness was checked by reading against the source documents.
+Method: every ` ```mermaid ` block was parsed with the Mermaid 11 parser (`mermaid.parse`) under jsdom, in a scratch directory outside the repository. Result: 10 of 10 blocks parse. Parsing checks syntax only. It does not check that the diagram is correct. Correctness was checked by reading against the source documents.
