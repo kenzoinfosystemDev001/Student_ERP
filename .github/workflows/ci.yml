@@ -28,6 +28,11 @@ jobs:
       - name: Install (locked)
         run: npm ci
 
+      # Typed lint and typecheck import @erp/config and @erp/database through their built output,
+      # so the packages must be built first.
+      - name: Build
+        run: npm run build
+
       - name: Format check
         run: npx prettier --check apps packages infrastructure package.json tsconfig.base.json eslint.config.mjs .prettierrc.json
 
@@ -36,9 +41,6 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
-
-      - name: Build
-        run: npm run build
 
       # Integration tests start a throwaway PostgreSQL 17 per test file (embedded-postgres).
       # They never read repository secrets and never touch a shared database.
