@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ApiError, apiGet } from "../lib/api";
+import { Nav } from "../lib/ui";
 
 interface TenantProfile {
   slug: string;
@@ -25,6 +26,7 @@ export default async function Home() {
 
     return (
       <main>
+        <Nav current="home" />
         <h1>{tenant.legalName}</h1>
         <p>
           Tenant <code>{tenant.slug}</code> · status <strong>{tenant.status}</strong> · host{" "}

@@ -36,7 +36,9 @@ export async function resolveTenantByHost(
     slug: string;
     legal_name: string;
     status: string;
-  }>("SELECT tenant_id, slug, legal_name, status FROM resolve_tenant_by_hostname($1)", [host]);
+  }>("SELECT tenant_id, slug, legal_name, status FROM erp_private.resolve_tenant_by_hostname($1)", [
+    host,
+  ]);
   const row = result.rows[0];
   if (row === undefined) return null;
   return { id: row.tenant_id, slug: row.slug, legalName: row.legal_name, status: row.status };
