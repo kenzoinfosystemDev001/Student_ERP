@@ -12,7 +12,7 @@ interface TenantProfile {
 }
 
 interface CampusList {
-  items: { code: string; name: string; status: string }[];
+  campuses: { code: string; name: string; status: string }[];
 }
 
 export default async function InstitutionPage() {
@@ -53,9 +53,9 @@ export default async function InstitutionPage() {
       <section className="panel">
         <header className="panel-head">
           <h2>Campuses</h2>
-          <span className="panel-meta">{String(campuses.items.length)} in total</span>
+          <span className="panel-meta">{String(campuses.campuses.length)} in total</span>
         </header>
-        {campuses.items.length === 0 ? (
+        {campuses.campuses.length === 0 ? (
           <Empty title="No campuses yet" />
         ) : (
           <div className="table-wrap">
@@ -68,7 +68,7 @@ export default async function InstitutionPage() {
                 </tr>
               </thead>
               <tbody>
-                {campuses.items.map((campus) => (
+                {campuses.campuses.map((campus) => (
                   <tr key={campus.code}>
                     <td className="mono">{campus.code}</td>
                     <td>{campus.name}</td>
