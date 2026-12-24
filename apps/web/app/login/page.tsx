@@ -1,14 +1,13 @@
 import { requestContext } from "../../lib/session";
+import { signInWithPassword } from "../../lib/sign-in-actions";
 
 export const dynamic = "force-dynamic";
 
 const MESSAGES: Record<string, string> = {
-  sign_in_failed:
-    "We could not sign you in. Use the work email you were invited with, and verify it with your provider first.",
-  sign_in_unavailable: "Sign-in is not configured on this server yet.",
+  bad_password: "The email or password is not right. Check it and try again.",
+  unavailable: "Sign-in is not available right now. Try again in a moment.",
 };
 
-/** The API owns the sign-in redirect. This page only starts it, and explains any refusal. */
 export default async function LoginPage({
   searchParams,
 }: {
@@ -29,18 +28,36 @@ export default async function LoginPage({
           Student ERP
         </p>
         <h1>Sign in</h1>
-        <p className="page-lede">
-          Staff and applicants sign in with their verified email, through the institution's identity
-          provider.
-        </p>
         {message === undefined ? null : (
           <p className="notice notice-bad" role="alert">
             {message}
           </p>
         )}
-        <a className="button button-primary button-block" href={`${apiBase}/v1/auth/login`}>
-          Continue to sign in
-        </a>
+        <form action={signInWithPassword} className="form-grid">
+          <label>
+            Email
+            <input name="email" type="email" autoComplete="username" required maxLength={254} />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              maxLength={256}
+            />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="button button-primary button-block">
+              Sign in
+            </button>
+          </div>
+        </form>
+        <p className="page-lede">
+          Your institution may use single sign-on instead.{" "}
+          <a href={`${apiBase}/v1/auth/login`}>Sign in with single sign-on</a>
+        </p>
         {context.cookie === undefined ? null : (
           <p className="page-lede">You are already signed in on this browser.</p>
         )}

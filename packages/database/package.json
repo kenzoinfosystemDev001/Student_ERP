@@ -21,7 +21,8 @@
     "migrate": "npm run build && node dist/cli/migrate.js",
     "test": "vitest run",
     "seed": "node dist/cli/seed.js",
-    "invite": "node dist/cli/invite-user.js"
+    "invite": "node dist/cli/invite-user.js",
+    "set-password": "node dist/cli/set-password.js"
   },
   "dependencies": {
     "pg": "^8.13.1"
