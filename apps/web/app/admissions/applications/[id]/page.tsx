@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ApiError, apiGet } from "../../../../lib/api";
 import { saveDetails, submitApplication } from "../../../../lib/application-actions";
+import { enrollApplication } from "../../../../lib/student-actions";
 import { ConsoleShell } from "../../../../lib/console";
 import { can, requestContext, requireMe } from "../../../../lib/session";
 import { StatusBadge, formatDate, statusLabel } from "../../../../lib/ui";
@@ -308,6 +309,20 @@ export default async function ApplicationPage({
           </dl>
         </section>
       )}
+
+      {application.status === "ADMISSION_CONFIRMED" && can(me, "students.enroll") ? (
+        <form action={enrollApplication} className="panel">
+          <input type="hidden" name="application_id" value={application.id} />
+          <div className="panel-text">
+            The admission is confirmed. Enrolling creates the student record and its enrollment.
+          </div>
+          <div className="form-actions submit-row">
+            <button type="submit" className="button button-primary">
+              Enroll student
+            </button>
+          </div>
+        </form>
+      ) : null}
 
       {editable ? (
         <form action={submitApplication} className="panel">

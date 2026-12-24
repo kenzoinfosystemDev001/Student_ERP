@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   "admissions.application_review",
   "students.read",
   "students.enroll",
+  "students.manage",
   "institution.membership_read",
   "institution.audit_read",
 ] as const;
@@ -63,6 +64,7 @@ export const SYSTEM_ROLES: readonly SystemRoleDefinition[] = [
       "admissions.application_review",
       "students.read",
       "students.enroll",
+      "students.manage",
       "institution.membership_read",
     ],
   },
