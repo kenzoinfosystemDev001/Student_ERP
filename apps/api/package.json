@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
-    "start": "node dist/main.js",
+    "start": "node --dns-result-order=ipv4first dist/main.js",
     "test": "vitest run"
   },
   "devDependencies": {
