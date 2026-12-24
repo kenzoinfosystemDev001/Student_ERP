@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { createServer } from "node:net";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,9 +33,33 @@ function secret(): string {
   return randomBytes(24).toString("hex");
 }
 
+/**
+ * Asks the OS for a port that is free right now. A fixed random range let two test files pick
+ * the same port in parallel runs, so one file could connect to another file's database server.
+ */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.unref();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const address = probe.address();
+      if (address === null || typeof address === "string") {
+        probe.close();
+        reject(new Error("could not reserve a port"));
+        return;
+      }
+      const { port } = address;
+      probe.close(() => {
+        resolve(port);
+      });
+    });
+  });
+}
+
 export async function startTestDatabase(): Promise<TestDatabase> {
   const root = await mkdtemp(join(tmpdir(), "erp-pg-"));
-  const port = 55000 + Math.floor(Math.random() * 900);
+  const port = await freePort();
   const adminPassword = secret();
   const migratorPassword = secret();
   const appPassword = secret();

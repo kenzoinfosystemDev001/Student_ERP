@@ -219,6 +219,7 @@ describe("admissions and student read endpoints", () => {
     expect(body.total).toBe(1);
     expect(Object.keys(body.items[0] ?? {}).sort()).toEqual([
       "created_at",
+      "id",
       "status",
       "student_number",
     ]);

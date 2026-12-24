@@ -10,6 +10,7 @@ interface TenantProfile {
 }
 
 interface StudentRow {
+  id: string;
   student_number: string;
   status: string;
   created_at: string;
@@ -69,7 +70,11 @@ export default async function StudentsPage({
                 <tbody>
                   {students.items.map((row) => (
                     <tr key={row.student_number}>
-                      <td className="mono">{row.student_number}</td>
+                      <td className="mono">
+                        <a className="mini-link" href={`/students/${row.id}`}>
+                          {row.student_number}
+                        </a>
+                      </td>
                       <td>
                         <StatusBadge status={row.status} />
                       </td>

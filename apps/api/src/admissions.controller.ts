@@ -91,6 +91,7 @@ interface ApplicationRow {
 }
 
 interface StudentRow {
+  id: string;
   student_number: string;
   status: string;
   created_at: Date;
@@ -212,7 +213,7 @@ export class AdmissionsController {
     const page = parsePage(limit, offset);
     return withTenantTransaction(this.pool, tenant.id, async (tx) => {
       const result = await tx.query<StudentRow>(
-        `SELECT student_number, status, created_at
+        `SELECT id, student_number, status, created_at
            FROM students
           ORDER BY student_number
           LIMIT $1 OFFSET $2`,
