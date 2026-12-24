@@ -1,22 +1,52 @@
 import { Module } from "@nestjs/common";
 import type { AppEnv } from "@erp/config";
+import { AdmissionsActionsController } from "./admissions-actions.controller.js";
 import { AdmissionsController } from "./admissions.controller.js";
-import { DATABASE_POOL, buildPool } from "./database.js";
+import { AdmissionsApplicationsController } from "./admissions-applications.controller.js";
+import { AdmissionsEnquiriesController } from "./admissions-enquiries.controller.js";
+import { AdmissionsOfferingsController } from "./admissions-offerings.controller.js";
+import { AuthController } from "./auth/auth.controller.js";
+import { authSettingsFromEnv, type AuthSettings } from "./auth/auth-settings.js";
+import { AuthService } from "./auth/auth.service.js";
+import { PermissionGuard, PrincipalGuard, RequestHeaderGuard } from "./auth/auth.guards.js";
+import { AUTH_SETTINGS, DATABASE_POOL, WEB_URL, buildPool } from "./database.js";
 import { DatabaseLifecycle } from "./database-lifecycle.js";
 import { HealthController } from "./health.controller.js";
 import { TenantController } from "./tenant.controller.js";
 import { TenantGuard } from "./tenant.guard.js";
 
+export interface AppOptions {
+  /** Overrides the sign-in settings read from the environment. Used by tests. */
+  readonly auth?: AuthSettings | null;
+}
+
 /** Builds the application module from validated configuration. */
-export function createAppModule(env: AppEnv) {
+export function createAppModule(env: AppEnv, options: AppOptions = {}) {
+  const authSettings = options.auth !== undefined ? options.auth : authSettingsFromEnv(env);
+
   @Module({
-    controllers: [HealthController, TenantController, AdmissionsController],
+    controllers: [
+      HealthController,
+      TenantController,
+      AuthController,
+      AdmissionsController,
+      AdmissionsActionsController,
+      AdmissionsEnquiriesController,
+      AdmissionsApplicationsController,
+      AdmissionsOfferingsController,
+    ],
     providers: [
       {
         provide: DATABASE_POOL,
         useFactory: () => buildPool(env.DATABASE_URL, env.DATABASE_POOL_MAX),
       },
+      { provide: AUTH_SETTINGS, useValue: authSettings },
+      { provide: WEB_URL, useValue: env.WEB_URL },
+      AuthService,
       TenantGuard,
+      PrincipalGuard,
+      PermissionGuard,
+      RequestHeaderGuard,
       DatabaseLifecycle,
     ],
   })

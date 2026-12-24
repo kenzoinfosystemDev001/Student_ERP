@@ -10,15 +10,20 @@ import {
 import { withTenantTransaction } from "@erp/database";
 import type { Pool, PoolClient } from "pg";
 import { DATABASE_POOL } from "./database.js";
+import {
+  PermissionGuard,
+  PrincipalGuard,
+  RequirePermissions,
+  type PrincipalRequest,
+} from "./auth/auth.guards.js";
 import { TenantGuard, type TenantRequest } from "./tenant.guard.js";
 
 /**
- * Read-only admissions and student views. They run through withTenantTransaction, so row-level
- * security limits every row to the institution that owns the host.
+ * Admissions and student views. They run through withTenantTransaction, so row-level security
+ * limits every row to the institution that owns the host. Each route needs a signed-in user with
+ * the matching permission.
  *
- * No write endpoints exist yet: creating or changing records needs staff sign-in and permission
- * checks (Prompt 03 Stages 3 to 5). Lists expose only non-personal fields until those exist:
- * no applicant names, contact details or dates of birth.
+ * Lists expose only non-personal fields: no applicant names, contact details or dates of birth.
  */
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -65,6 +70,7 @@ interface StatusCountRow {
 }
 
 interface SessionRow {
+  id: string;
   code: string;
   name: string;
   status: string;
@@ -76,6 +82,7 @@ interface SessionRow {
 }
 
 interface ApplicationRow {
+  id: string;
   application_number: string;
   status: string;
   session_code: string;
@@ -102,37 +109,50 @@ function requireTenant(request: TenantRequest): { id: string } {
 }
 
 @Controller("v1")
-@UseGuards(TenantGuard)
+@UseGuards(TenantGuard, PrincipalGuard, PermissionGuard)
 export class AdmissionsController {
   constructor(@Inject(DATABASE_POOL) private readonly pool: Pool) {}
 
-  /** Counts by status from the database. An empty object means there are no records yet. */
+  /**
+   * Counts by status. Each section appears only when the caller may read that area, so a role
+   * without student access cannot learn student counts from this route.
+   */
   @Get("admissions/summary")
-  async summary(@Req() request: TenantRequest): Promise<{
-    sessions: Record<string, number>;
+  @RequirePermissions("admissions.application_read")
+  async summary(@Req() request: PrincipalRequest): Promise<{
+    sessions?: Record<string, number>;
     applications: Record<string, number>;
-    students: Record<string, number>;
+    students?: Record<string, number>;
   }> {
     const tenant = requireTenant(request);
+    const permissions = request.principal?.permissions ?? new Set<string>();
     return withTenantTransaction(this.pool, tenant.id, async (tx) => {
-      const sessions = await tx.query<StatusCountRow>(
-        "SELECT status, count(*)::text AS count FROM admission_sessions GROUP BY status",
-      );
       const applications = await tx.query<StatusCountRow>(
         "SELECT status, count(*)::text AS count FROM admission_applications GROUP BY status",
       );
-      const students = await tx.query<StatusCountRow>(
-        "SELECT status, count(*)::text AS count FROM students GROUP BY status",
-      );
-      return {
-        sessions: toCounts(sessions.rows),
-        applications: toCounts(applications.rows),
-        students: toCounts(students.rows),
-      };
+      const summary: {
+        sessions?: Record<string, number>;
+        applications: Record<string, number>;
+        students?: Record<string, number>;
+      } = { applications: toCounts(applications.rows) };
+      if (permissions.has("admissions.session_read")) {
+        const sessions = await tx.query<StatusCountRow>(
+          "SELECT status, count(*)::text AS count FROM admission_sessions GROUP BY status",
+        );
+        summary.sessions = toCounts(sessions.rows);
+      }
+      if (permissions.has("students.read")) {
+        const students = await tx.query<StatusCountRow>(
+          "SELECT status, count(*)::text AS count FROM students GROUP BY status",
+        );
+        summary.students = toCounts(students.rows);
+      }
+      return summary;
     });
   }
 
   @Get("admissions/sessions")
+  @RequirePermissions("admissions.session_read")
   async sessions(
     @Req() request: TenantRequest,
     @Query("limit") limit?: string,
@@ -142,7 +162,7 @@ export class AdmissionsController {
     const page = parsePage(limit, offset);
     return withTenantTransaction(this.pool, tenant.id, async (tx) => {
       const result = await tx.query<SessionRow>(
-        `SELECT s.code, s.name, s.status, s.currency, y.code AS academic_year,
+        `SELECT s.id, s.code, s.name, s.status, s.currency, y.code AS academic_year,
                 s.application_opens_on::text, s.application_closes_on::text,
                 (SELECT count(*)::text FROM admission_offerings o
                   WHERE o.admission_session_id = s.id) AS offerings
@@ -158,6 +178,7 @@ export class AdmissionsController {
   }
 
   @Get("admissions/applications")
+  @RequirePermissions("admissions.application_read")
   async applications(
     @Req() request: TenantRequest,
     @Query("limit") limit?: string,
@@ -167,7 +188,7 @@ export class AdmissionsController {
     const page = parsePage(limit, offset);
     return withTenantTransaction(this.pool, tenant.id, async (tx) => {
       const result = await tx.query<ApplicationRow>(
-        `SELECT a.application_number, a.status, s.code AS session_code,
+        `SELECT a.id, a.application_number, a.status, s.code AS session_code,
                 a.submitted_at, a.created_at
            FROM admission_applications a
            JOIN admission_sessions s ON s.id = a.admission_session_id
@@ -181,6 +202,7 @@ export class AdmissionsController {
   }
 
   @Get("students")
+  @RequirePermissions("students.read")
   async students(
     @Req() request: TenantRequest,
     @Query("limit") limit?: string,

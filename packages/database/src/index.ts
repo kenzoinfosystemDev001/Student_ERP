@@ -15,3 +15,10 @@ export {
   TenantLifecycleError,
   type TenantStatus,
 } from "./tenant-lifecycle.js";
+export {
+  PERMISSIONS,
+  SYSTEM_ROLES,
+  isPermissionCode,
+  type PermissionCode,
+  type SystemRoleDefinition,
+} from "./permissions.js";

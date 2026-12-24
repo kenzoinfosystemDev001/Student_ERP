@@ -1,5 +1,6 @@
 import { createPool } from "../pool.js";
 import { withTenantTransaction } from "../tenant-context.js";
+import { SYSTEM_ROLES } from "../permissions.js";
 
 /**
  * Development seed. Idempotent: re-running changes nothing.
@@ -75,12 +76,14 @@ async function main(): Promise<void> {
          ON CONFLICT (tenant_id, campus_id, code) DO NOTHING`,
         [tenantId],
       );
-      await tx.query(
-        `INSERT INTO tenant_domains (tenant_id, hostname, verification_status)
-         VALUES ($1, 'dev.localhost', 'verified')
-         ON CONFLICT (hostname) DO NOTHING`,
-        [tenantId],
-      );
+      for (const hostname of ["localhost", "dev.localhost"]) {
+        await tx.query(
+          `INSERT INTO tenant_domains (tenant_id, hostname, verification_status)
+           VALUES ($1, $2, 'verified')
+           ON CONFLICT (hostname) DO NOTHING`,
+          [tenantId, hostname],
+        );
+      }
       await tx.query(
         `INSERT INTO academic_years (tenant_id, code, starts_on, ends_on, status)
          VALUES ($1, '2026-27', '2026-07-01', '2027-06-30', 'planned')
@@ -88,6 +91,15 @@ async function main(): Promise<void> {
         [tenantId],
       );
     });
+    for (const role of SYSTEM_ROLES) {
+      await platform.query("SELECT erp_private.provision_system_role($1, $2, $3, $4::text[])", [
+        tenantId,
+        role.code,
+        role.name,
+        [...role.permissions],
+      ]);
+    }
+    console.info(`system roles provisioned: ${String(SYSTEM_ROLES.length)}`);
     console.info("seed complete: campus MAIN, department CSE, academic year 2026-27");
   } finally {
     await platform.end();

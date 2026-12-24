@@ -6,6 +6,7 @@ import pg from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAppModule } from "../src/app.module.js";
+import { testEnv } from "./support.js";
 import { DATABASE_POOL } from "../src/database.js";
 import { startTestDatabase, type TestDatabase } from "../../../packages/database/tests/harness.js";
 
@@ -85,15 +86,7 @@ beforeAll(async () => {
     );
   });
 
-  const AppModule = createAppModule({
-    NODE_ENV: "test",
-    LOG_LEVEL: "error",
-    DATABASE_URL: db.appUrl,
-    DATABASE_POOL_MAX: 4,
-    API_PORT: 0,
-    WEB_URL: "http://localhost:3000",
-    CORS_ALLOWED_ORIGINS: ["http://localhost:3000"],
-  });
+  const AppModule = createAppModule(testEnv(db.appUrl), { auth: null });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest option bag, documented form
   app = moduleRef.createNestApplication({ logger: false });
