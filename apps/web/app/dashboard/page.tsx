@@ -11,7 +11,7 @@ interface TenantProfile {
 }
 
 interface CampusList {
-  items: { code: string; name: string; status: string }[];
+  campuses: { code: string; name: string; status: string }[];
 }
 
 interface Summary {
@@ -77,7 +77,7 @@ export default async function DashboardPage() {
         )}
         <Stat
           label="Campuses"
-          value={String(campuses.items.length)}
+          value={String(campuses.campuses.length)}
           detail={tenant.legalName}
           tone="red"
         />
