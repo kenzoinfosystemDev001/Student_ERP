@@ -12,6 +12,7 @@ import { PermissionGuard, PrincipalGuard, RequestHeaderGuard } from "./auth/auth
 import { AUTH_SETTINGS, DATABASE_POOL, WEB_URL, buildPool } from "./database.js";
 import { DatabaseLifecycle } from "./database-lifecycle.js";
 import { HealthController } from "./health.controller.js";
+import { AcademicsController } from "./academics.controller.js";
 import { StudentEnrollmentController, StudentsController } from "./students.controller.js";
 import { TenantController } from "./tenant.controller.js";
 import { TenantGuard } from "./tenant.guard.js";
@@ -37,6 +38,7 @@ export function createAppModule(env: AppEnv, options: AppOptions = {}) {
       AdmissionsOfferingsController,
       StudentEnrollmentController,
       StudentsController,
+      AcademicsController,
     ],
     providers: [
       {

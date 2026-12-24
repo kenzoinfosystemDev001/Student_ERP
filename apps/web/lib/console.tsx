@@ -17,6 +17,7 @@ export type NavKey =
   | "application_new"
   | "programmes"
   | "enquiries"
+  | "academics"
   | "students"
   | "institution";
 
@@ -69,6 +70,13 @@ const SECTIONS: { items: NavItem[] }[] = [
         href: "/admissions/applications/new",
         icon: "admissions",
         visible: (me) => can(me, "admissions.application_manage"),
+      },
+      {
+        key: "academics",
+        label: "Academics",
+        href: "/academics",
+        icon: "admissions",
+        visible: (me) => can(me, "academic.read"),
       },
       {
         key: "enquiries",
