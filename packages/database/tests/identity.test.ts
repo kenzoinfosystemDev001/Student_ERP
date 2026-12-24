@@ -165,10 +165,11 @@ describe("users and memberships are tenant-scoped", () => {
     expect(rows.every((r) => r.tenant_id === alpha)).toBe(true);
   });
 
-  it("the runtime role has no credential column to read", async () => {
+  it("the runtime role cannot read the password hash", async () => {
+    // 42501 is "permission denied": the column exists, but the runtime role holds no grant on it.
     await expect(
       inTenant(alpha, (tx) => tx.query("SELECT password_hash FROM users")),
-    ).rejects.toMatchObject({ code: "42703" });
+    ).rejects.toMatchObject({ code: "42501" });
   });
 });
 

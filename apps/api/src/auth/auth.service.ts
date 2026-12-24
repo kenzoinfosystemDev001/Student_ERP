@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import { withTenantTransaction } from "@erp/database";
+import { hashPassword, verifyPassword, withTenantTransaction } from "@erp/database";
 import * as client from "openid-client";
 import type { Pool, PoolClient } from "pg";
 import { AUTH_SETTINGS, DATABASE_POOL, WEB_URL } from "../database.js";
@@ -40,6 +40,14 @@ export class SignInUnavailableError extends Error {
  * Any failed step of sign-in. The reason is a fixed code for the server log. It is never shown to
  * the user and never contains tokens or identity values.
  */
+let unusedHashPromise: Promise<string> | null = null;
+
+/** A real hash that never matches anything, used so an unknown email costs the same time. */
+function unusedHash(): Promise<string> {
+  unusedHashPromise ??= hashPassword(randomBytes(32).toString("base64url"));
+  return unusedHashPromise;
+}
+
 export class SignInFailedError extends Error {
   constructor(readonly reason: string) {
     super("sign-in failed");
@@ -174,6 +182,71 @@ export class AuthService {
     const token = randomBytes(32).toString("base64url");
     const created = await this.createSessionForIdentity(tenantId, email, subject, sha256Hex(token));
     if (!created) throw new SignInFailedError("no_invitation_or_identity_mismatch");
+    return token;
+  }
+
+  /**
+   * Signs in with an email (the username) and a password at this institution. Every refusal gives
+   * the same reason to the caller, so an unknown email, a wrong password and a locked account look
+   * the same from outside. An unknown email still runs a hash check, so timing does not reveal it.
+   */
+  async signInWithPassword(tenantId: string, email: string, password: string): Promise<string> {
+    const account = await withTenantTransaction(this.pool, tenantId, async (tx) => {
+      const found = await tx.query<{
+        user_id: string;
+        membership_id: string;
+        password_hash: string | null;
+        locked_until: Date | null;
+      }>(
+        "SELECT user_id, membership_id, password_hash, locked_until FROM erp_private.password_sign_in_lookup($1, $2)",
+        [tenantId, email],
+      );
+      return found.rows[0] ?? null;
+    });
+
+    if (account === null || account.password_hash === null) {
+      await verifyPassword(password, await unusedHash());
+      throw new SignInFailedError("bad_credentials");
+    }
+    if (account.locked_until !== null && account.locked_until.getTime() > Date.now()) {
+      throw new SignInFailedError("locked");
+    }
+
+    const matches = await verifyPassword(password, account.password_hash);
+    if (!matches) {
+      await withTenantTransaction(this.pool, tenantId, async (tx) => {
+        await tx.query("SELECT erp_private.record_password_failure($1)", [account.user_id]);
+        await this.audit(
+          tx,
+          tenantId,
+          account.user_id,
+          "auth.sign_in_failed",
+          "user",
+          account.user_id,
+          "denied",
+        );
+      });
+      throw new SignInFailedError("bad_credentials");
+    }
+
+    const token = randomBytes(32).toString("base64url");
+    await withTenantTransaction(this.pool, tenantId, async (tx) => {
+      await tx.query("SELECT erp_private.clear_password_failures($1)", [account.user_id]);
+      await tx.query(
+        `INSERT INTO auth_sessions (tenant_id, membership_id, token_hash, expires_at)
+         VALUES ($1, $2, $3, now() + ($4::int * interval '1 second'))`,
+        [tenantId, account.membership_id, sha256Hex(token), SESSION_LIFETIME_SECONDS],
+      );
+      await this.audit(
+        tx,
+        tenantId,
+        account.user_id,
+        "auth.sign_in",
+        "user",
+        account.user_id,
+        "success",
+      );
+    });
     return token;
   }
 

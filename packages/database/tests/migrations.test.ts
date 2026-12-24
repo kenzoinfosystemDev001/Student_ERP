@@ -37,7 +37,7 @@ afterAll(async () => {
 });
 
 describe("migration history", () => {
-  it("records exactly the seven migrations in order", async () => {
+  it("records exactly the eight migrations in order", async () => {
     const result = await migrator.query<{ name: string }>(
       "SELECT name FROM schema_migrations ORDER BY name",
     );
@@ -49,6 +49,7 @@ describe("migration history", () => {
       "0005_authentication_sessions.sql",
       "0006_application_details.sql",
       "0007_academic_structure.sql",
+      "0008_password_sign_in.sql",
     ]);
   });
 
@@ -59,7 +60,7 @@ describe("migration history", () => {
     try {
       const result = await runMigrations(client, files);
       expect(result.applied).toEqual([]);
-      expect(result.skipped).toHaveLength(7);
+      expect(result.skipped).toHaveLength(8);
     } finally {
       client.release();
     }

@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -8,8 +9,10 @@ import {
   Req,
   Res,
   ServiceUnavailableException,
+  UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
+import { MAX_PASSWORD_LENGTH } from "@erp/database";
 import type { Request, Response } from "express";
 import { TenantGuard, type TenantRequest } from "../tenant.guard.js";
 import { SESSION_COOKIE, SESSION_LIFETIME_SECONDS } from "./auth-settings.js";
@@ -21,6 +24,8 @@ import {
   readCookie,
   type PrincipalRequest,
 } from "./auth.guards.js";
+
+const SIGN_IN_MESSAGE = "the email or password is not right";
 
 /** A short, secret-free description of an error for the log. */
 function describe(error: unknown): string {
@@ -75,6 +80,39 @@ export class AuthController {
         return;
       }
       this.logger.error(`sign-in callback failed: ${describe(error)}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Username and password sign-in. Returns the session token for the web server to store in the
+   * browser cookie; the browser never calls this route directly.
+   */
+  @Post("password-login")
+  @HttpCode(200)
+  @UseGuards(RequestHeaderGuard)
+  async passwordLogin(
+    @Req() request: TenantRequest,
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ token: string; maxAgeSeconds: number }> {
+    const email = typeof body["email"] === "string" ? body["email"].trim().toLowerCase() : "";
+    const password = typeof body["password"] === "string" ? body["password"] : "";
+    if (
+      email.length === 0 ||
+      email.length > 254 ||
+      password.length === 0 ||
+      password.length > MAX_PASSWORD_LENGTH
+    ) {
+      throw new UnauthorizedException(SIGN_IN_MESSAGE);
+    }
+    try {
+      const token = await this.auth.signInWithPassword(request.tenant?.id ?? "", email, password);
+      return { token, maxAgeSeconds: SESSION_LIFETIME_SECONDS };
+    } catch (error) {
+      if (error instanceof SignInFailedError) {
+        this.logger.warn(`password sign-in refused: ${error.reason}`);
+        throw new UnauthorizedException(SIGN_IN_MESSAGE);
+      }
       throw error;
     }
   }

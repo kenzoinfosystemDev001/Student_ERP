@@ -22,3 +22,10 @@ export {
   type PermissionCode,
   type SystemRoleDefinition,
 } from "./permissions.js";
+export {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  checkPasswordPolicy,
+  hashPassword,
+  verifyPassword,
+} from "./password.js";
