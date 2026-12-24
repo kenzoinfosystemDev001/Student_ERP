@@ -9,36 +9,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAppModule } from "../src/app.module.js";
 import { DATABASE_POOL } from "../src/database.js";
 import { startTestDatabase, type TestDatabase } from "../../../packages/database/tests/harness.js";
+import { provisionActive, signedInUser, testEnv } from "./support.js";
 
 /**
  * Read-only admissions and student endpoints, exercised over HTTP against real PostgreSQL.
  * Institutions are chosen by Host header; row-level security limits every list.
  */
 
-const OPERATOR = "admissions-read-test";
-const CORRELATION = "admissions-read-tests";
 const PERSONAL_MARKER = "Priyanka Testperson";
 
 let db: TestDatabase;
+let migrator: pg.Pool;
+let cookie = "";
 let app: INestApplication;
 let platform: pg.Pool;
 let appPool: pg.Pool;
-
-async function provisionActive(slug: string, legalName: string): Promise<string> {
-  const created = await platform.query<{ id: string }>(
-    "SELECT provision_tenant($1,$2,$3,$4,$5,$6,$7,$8) AS id",
-    [slug, legalName, "Asia/Kolkata", "en-IN", "INR", OPERATOR, "read test", CORRELATION],
-  );
-  const id = created.rows[0]?.id;
-  if (id === undefined) throw new Error("provision_tenant returned no id");
-  await platform.query("SELECT set_tenant_status($1,'active',$2,$3,$4)", [
-    id,
-    OPERATOR,
-    "read test",
-    CORRELATION,
-  ]);
-  return id;
-}
 
 function server(): Server {
   return app.getHttpServer() as Server;
@@ -148,20 +133,16 @@ beforeAll(async () => {
   db = await startTestDatabase();
   platform = createPool(db.platformUrl, 1);
   appPool = createPool(db.appUrl, 4);
+  migrator = createPool(db.migratorUrl, 2);
 
-  const alpha = await provisionActive("read-alpha", "Alpha Institute");
-  await provisionActive("read-beta", "Beta Institute");
+  const alpha = await provisionActive(platform, "read-alpha", "Alpha Institute");
+  await provisionActive(platform, "read-beta", "Beta Institute");
   await seedInstitution(alpha, "alpha-read.erp.test");
+  cookie = (
+    await signedInUser(migrator, appPool, alpha, "reader@alpha-read.erp.test", "institution_admin")
+  ).cookie;
 
-  const AppModule = createAppModule({
-    NODE_ENV: "test",
-    LOG_LEVEL: "error",
-    DATABASE_URL: db.appUrl,
-    DATABASE_POOL_MAX: 4,
-    API_PORT: 0,
-    WEB_URL: "http://localhost:3000",
-    CORS_ALLOWED_ORIGINS: [],
-  });
+  const AppModule = createAppModule(testEnv(db.appUrl), { auth: null });
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest option bag, documented form
   app = moduleRef.createNestApplication({ logger: false });
@@ -172,15 +153,24 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await appPool?.end();
+  await migrator?.end();
   await platform?.end();
   await db?.stop();
 });
 
 describe("admissions and student read endpoints", () => {
-  it("summarises the institution's own records by status", async () => {
+  it("refuses reads without a signed-in session", async () => {
     const res = await request(server())
       .get("/v1/admissions/summary")
       .set("host", "alpha-read.erp.test");
+    expect(res.status).toBe(401);
+  });
+
+  it("summarises the institution's own records by status", async () => {
+    const res = await request(server())
+      .get("/v1/admissions/summary")
+      .set("host", "alpha-read.erp.test")
+      .set("Cookie", cookie);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       sessions: { open: 1 },
@@ -192,7 +182,8 @@ describe("admissions and student read endpoints", () => {
   it("lists sessions with their offering counts", async () => {
     const res = await request(server())
       .get("/v1/admissions/sessions")
-      .set("host", "alpha-read.erp.test");
+      .set("host", "alpha-read.erp.test")
+      .set("Cookie", cookie);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       total: 1,
@@ -205,7 +196,8 @@ describe("admissions and student read endpoints", () => {
   it("lists applications by number and status without applicant identity", async () => {
     const res = await request(server())
       .get("/v1/admissions/applications")
-      .set("host", "alpha-read.erp.test");
+      .set("host", "alpha-read.erp.test")
+      .set("Cookie", cookie);
     expect(res.status).toBe(200);
     const body = res.body as { items: Record<string, unknown>[]; total: number };
     expect(body.total).toBe(1);
@@ -218,7 +210,10 @@ describe("admissions and student read endpoints", () => {
   });
 
   it("lists students without personal contact or name fields", async () => {
-    const res = await request(server()).get("/v1/students").set("host", "alpha-read.erp.test");
+    const res = await request(server())
+      .get("/v1/students")
+      .set("host", "alpha-read.erp.test")
+      .set("Cookie", cookie);
     expect(res.status).toBe(200);
     const body = res.body as { items: Record<string, unknown>[]; total: number };
     expect(body.total).toBe(1);
@@ -248,7 +243,8 @@ describe("admissions and student read endpoints", () => {
     for (const query of ["limit=0", "limit=101", "limit=abc", "offset=-1", "offset=x"]) {
       const res = await request(server())
         .get(`/v1/students?${query}`)
-        .set("host", "alpha-read.erp.test");
+        .set("host", "alpha-read.erp.test")
+        .set("Cookie", cookie);
       expect(res.status, query).toBe(400);
     }
   });
@@ -256,7 +252,8 @@ describe("admissions and student read endpoints", () => {
   it("reports the true total when the requested page is past the end", async () => {
     const res = await request(server())
       .get("/v1/students?offset=50")
-      .set("host", "alpha-read.erp.test");
+      .set("host", "alpha-read.erp.test")
+      .set("Cookie", cookie);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ items: [], total: 1, offset: 50 });
   });

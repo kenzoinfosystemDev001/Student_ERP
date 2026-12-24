@@ -1,40 +1,33 @@
-import { headers } from "next/headers";
-import { notFound } from "next/navigation";
-import { ApiError, apiGet } from "../../lib/api";
-import {
-  Empty,
-  Header,
-  PageHead,
-  Paging,
-  Stat,
-  StatusBadge,
-  formatDate,
-  pageOffset,
-} from "../../lib/ui";
+import { apiGet, type RequestContext } from "../../lib/api";
+import { changeApplicationStatus, createSession } from "../../lib/actions";
+import { ConsoleShell } from "../../lib/console";
+import { can, requestContext, requireMe } from "../../lib/session";
+import { Empty, Paging, StatusBadge, formatDate, pageOffset, statusLabel } from "../../lib/ui";
 
-interface Summary {
-  sessions: Record<string, number>;
-  applications: Record<string, number>;
-  students: Record<string, number>;
+export const dynamic = "force-dynamic";
+
+const PAGE = 25;
+
+interface TenantProfile {
+  legalName: string;
 }
 
-interface Session {
+interface SessionRow {
   code: string;
   name: string;
   status: string;
-  currency: string;
   academic_year: string;
   application_opens_on: string;
   application_closes_on: string;
   offerings: string;
 }
 
-interface Application {
+interface ApplicationRow {
+  id: string;
   application_number: string;
   status: string;
   session_code: string;
   submitted_at: string | null;
-  created_at: string;
 }
 
 interface Paged<T> {
@@ -44,168 +37,242 @@ interface Paged<T> {
   offset: number;
 }
 
-export const dynamic = "force-dynamic";
+interface StatusRow {
+  code: string;
+  is_terminal: boolean;
+}
 
-function total(counts: Record<string, number>): number {
-  return Object.values(counts).reduce((sum, n) => sum + n, 0);
+const NOTICES: Record<string, string> = {
+  session_created: "The admission session was created as a draft.",
+  status_changed: "The application status was changed and recorded.",
+};
+
+async function loadSessions(context: RequestContext): Promise<Paged<SessionRow>> {
+  return apiGet<Paged<SessionRow>>("/v1/admissions/sessions?limit=100", context);
 }
 
 export default async function AdmissionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ offset?: string }>;
+  searchParams: Promise<{ offset?: string; notice?: string; error?: string }>;
 }) {
-  const host = (await headers()).get("host") ?? "";
-  const { offset } = await searchParams;
-  const start = pageOffset(offset);
+  const me = await requireMe();
+  const context = await requestContext();
+  const query = await searchParams;
+  const tenant = await apiGet<TenantProfile>("/v1/tenant", context);
+  const offset = pageOffset(query.offset);
 
-  try {
-    const [summary, sessions, applications] = await Promise.all([
-      apiGet<Summary>("/v1/admissions/summary", host),
-      apiGet<Paged<Session>>("/v1/admissions/sessions", host),
-      apiGet<Paged<Application>>(`/v1/admissions/applications?offset=${String(start)}`, host),
-    ]);
+  const canReadSessions = can(me, "admissions.session_read");
+  const canReadApplications = can(me, "admissions.application_read");
+  const canManageSessions = can(me, "admissions.session_manage");
+  const canReview = can(me, "admissions.application_review");
 
-    return (
-      <>
-        <Header current="admissions" />
-        <main id="content" className="shell">
-          <PageHead eyebrow="Admissions" title="Admissions overview">
-            Sessions, applications and outcomes for this institution, read directly from the
-            database.
-          </PageHead>
+  const sessions = canReadSessions ? await loadSessions(context) : null;
+  const applications = canReadApplications
+    ? await apiGet<Paged<ApplicationRow>>(
+        `/v1/admissions/applications?limit=${String(PAGE)}&offset=${String(offset)}`,
+        context,
+      )
+    : null;
+  const statuses = canReview
+    ? await apiGet<{ items: StatusRow[] }>("/v1/admissions/statuses", context)
+    : null;
 
-          <section className="section stats" aria-label="Admissions figures">
-            <Stat
-              label="Admission sessions"
-              value={total(summary.sessions)}
-              detail={`${String(summary.sessions.open ?? 0)} open for applications`}
-            />
-            <Stat
-              label="Applications"
-              value={total(summary.applications)}
-              detail={`${String(summary.applications.SUBMITTED ?? 0)} awaiting processing`}
-            />
-            <Stat label="Enrolled students" value={summary.applications.ENROLLED ?? 0} />
-          </section>
+  const notice = query.notice === undefined ? undefined : NOTICES[query.notice];
 
-          <section className="section" aria-labelledby="sessions-heading">
-            <div className="section-head">
-              <h2 id="sessions-heading">Admission sessions</h2>
-              <p>{sessions.total.toLocaleString("en-IN")} in total</p>
-            </div>
-            <div className="panel">
-              {sessions.items.length === 0 ? (
-                <Empty title="No admission sessions yet">
-                  A session is created by an administrator once staff sign-in is available.
-                </Empty>
-              ) : (
-                <div className="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Code</th>
-                        <th scope="col">Name</th>
-                        <th scope="col">Academic year</th>
-                        <th scope="col">Applications open</th>
-                        <th scope="col">Closes</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" className="num">
-                          Programmes
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sessions.items.map((s) => (
-                        <tr key={s.code}>
-                          <td className="mono">{s.code}</td>
-                          <td>{s.name}</td>
-                          <td>{s.academic_year}</td>
-                          <td>{formatDate(s.application_opens_on)}</td>
-                          <td>{formatDate(s.application_closes_on)}</td>
-                          <td>
-                            <StatusBadge status={s.status} />
-                          </td>
-                          <td className="num">{s.offerings}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </section>
-
-          <section className="section" aria-labelledby="applications-heading">
-            <div className="section-head">
-              <h2 id="applications-heading">Applications</h2>
-              <p>Applicant names and contact details appear after staff sign-in.</p>
-            </div>
-            <div className="panel">
-              {applications.items.length === 0 ? (
-                <Empty title="No applications yet">
-                  Applications appear here once applicants submit them.
-                </Empty>
-              ) : (
-                <>
-                  <div className="table-wrap">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">Application</th>
-                          <th scope="col">Session</th>
-                          <th scope="col">Status</th>
-                          <th scope="col">Submitted</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {applications.items.map((a) => (
-                          <tr key={a.application_number}>
-                            <td className="mono">{a.application_number}</td>
-                            <td>{a.session_code}</td>
-                            <td>
-                              <StatusBadge status={a.status} />
-                            </td>
-                            <td>
-                              {a.submitted_at === null
-                                ? "Not submitted"
-                                : formatDate(a.submitted_at)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <Paging
-                    basePath="/admissions"
-                    total={applications.total}
-                    limit={applications.limit}
-                    offset={applications.offset}
-                  />
-                </>
-              )}
-            </div>
-          </section>
-        </main>
-      </>
-    );
-  } catch (error) {
-    const status = error instanceof ApiError ? error.status : 503;
-    if (status === 404) notFound();
-    return <ServiceUnavailable />;
-  }
-}
-
-function ServiceUnavailable() {
   return (
-    <>
-      <Header current="admissions" />
-      <main id="content" className="shell">
-        <div className="status-page" role="alert">
-          <h1>Service unavailable</h1>
-          <p>The ERP service could not be reached. Try again shortly.</p>
-        </div>
-      </main>
-    </>
+    <ConsoleShell
+      me={me}
+      current="admissions"
+      title="Admissions"
+      institutionName={tenant.legalName}
+    >
+      {notice === undefined ? null : (
+        <p className="notice notice-good" role="status">
+          {notice}
+        </p>
+      )}
+      {query.error === undefined ? null : (
+        <p className="notice notice-bad" role="alert">
+          {query.error}
+        </p>
+      )}
+
+      {canManageSessions ? (
+        <section className="panel">
+          <header className="panel-head">
+            <h2>Create an admission session</h2>
+          </header>
+          <form action={createSession} className="form-grid">
+            <label>
+              Academic year code
+              <input
+                name="academic_year_code"
+                defaultValue="2026-27"
+                required
+                pattern="[0-9]{4}-[0-9]{2}"
+              />
+            </label>
+            <label>
+              Session code
+              <input
+                name="code"
+                required
+                placeholder="UG-2027"
+                pattern="[A-Za-z0-9][A-Za-z0-9_-]{1,31}"
+              />
+            </label>
+            <label>
+              Name
+              <input name="name" required maxLength={200} placeholder="Undergraduate 2027-28" />
+            </label>
+            <label>
+              Currency
+              <input
+                name="currency"
+                defaultValue="INR"
+                required
+                pattern="[A-Za-z]{3}"
+                maxLength={3}
+              />
+            </label>
+            <label>
+              Applications open
+              <input name="application_opens_on" type="date" required />
+            </label>
+            <label>
+              Applications close
+              <input name="application_closes_on" type="date" required />
+            </label>
+            <div className="form-actions">
+              <button type="submit" className="button button-primary">
+                Create draft session
+              </button>
+            </div>
+          </form>
+        </section>
+      ) : null}
+
+      <section className="panel">
+        <header className="panel-head">
+          <h2>Admission sessions</h2>
+          {sessions === null ? null : (
+            <span className="panel-meta">{String(sessions.total)} in total</span>
+          )}
+        </header>
+        {sessions === null ? (
+          <Empty title="Not available to your role" />
+        ) : sessions.items.length === 0 ? (
+          <Empty title="No admission sessions yet">Create the first session above.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Name</th>
+                  <th>Academic year</th>
+                  <th>Applications open</th>
+                  <th>Closes</th>
+                  <th>Status</th>
+                  <th>Programmes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.items.map((row) => (
+                  <tr key={row.code}>
+                    <td className="mono">{row.code}</td>
+                    <td>{row.name}</td>
+                    <td>{row.academic_year}</td>
+                    <td>{formatDate(row.application_opens_on)}</td>
+                    <td>{formatDate(row.application_closes_on)}</td>
+                    <td>
+                      <StatusBadge status={row.status} />
+                    </td>
+                    <td className="num">{row.offerings}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="panel">
+        <header className="panel-head">
+          <h2>Applications</h2>
+          <span className="panel-meta">
+            Applicant names and contact details are not shown in this view.
+          </span>
+        </header>
+        {applications === null ? (
+          <Empty title="Not available to your role" />
+        ) : applications.items.length === 0 ? (
+          <Empty title="No applications yet">
+            Applications appear here once applicants submit them.
+          </Empty>
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Application</th>
+                    <th>Session</th>
+                    <th>Status</th>
+                    <th>Submitted</th>
+                    {canReview ? <th>Change status</th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {applications.items.map((row) => (
+                    <tr key={row.id}>
+                      <td className="mono">{row.application_number}</td>
+                      <td>{row.session_code}</td>
+                      <td>
+                        <StatusBadge status={row.status} />
+                      </td>
+                      <td>{formatDate(row.submitted_at)}</td>
+                      {canReview ? (
+                        <td>
+                          <form action={changeApplicationStatus} className="inline-form">
+                            <input type="hidden" name="application_id" value={row.id} />
+                            <label className="visually-hidden" htmlFor={`status-${row.id}`}>
+                              New status for {row.application_number}
+                            </label>
+                            <select id={`status-${row.id}`} name="status" defaultValue={row.status}>
+                              {(statuses?.items ?? []).map((option) => (
+                                <option key={option.code} value={option.code}>
+                                  {statusLabel(option.code)}
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              name="reason"
+                              placeholder="Reason"
+                              maxLength={500}
+                              aria-label="Reason"
+                            />
+                            <button type="submit" className="button">
+                              Save
+                            </button>
+                          </form>
+                        </td>
+                      ) : null}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Paging
+              basePath="/admissions"
+              total={applications.total}
+              limit={applications.limit}
+              offset={applications.offset}
+            />
+          </>
+        )}
+      </section>
+    </ConsoleShell>
   );
 }

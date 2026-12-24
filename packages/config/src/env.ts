@@ -38,6 +38,18 @@ const baseSchema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   WEB_URL: httpUrl.default("http://localhost:3000"),
+  /** Public base URL of this API. The login callback is <API_PUBLIC_URL>/v1/auth/callback. */
+  API_PUBLIC_URL: httpUrl.default("http://localhost:4000"),
+  /** Managed OpenID Connect provider (Auth0). Sign-in stays disabled until all three are set. */
+  AUTH0_DOMAIN: z
+    .string()
+    .regex(
+      /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i,
+      "must be a hostname",
+    )
+    .optional(),
+  AUTH0_CLIENT_ID: z.string().min(1).optional(),
+  AUTH0_CLIENT_SECRET: z.string().min(1).optional(),
   CORS_ALLOWED_ORIGINS: z
     .string()
     .default("http://localhost:3000")
